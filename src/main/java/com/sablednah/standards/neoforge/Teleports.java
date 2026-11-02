@@ -61,10 +61,42 @@ public final class Teleports {
      * dropping the traveller at a stale coordinate.</p>
      */
     private record Pending(Supplier<Optional<Waypoint>> destination, long dueTick, Vec3 startedAt,
-                           boolean recordBack, Watcher watcher, int lastSecondShown) {
+                           boolean recordBack, Watcher watcher, int lastSecondShown, boolean instant) {
 
         Pending withSecondShown(int second) {
-            return new Pending(destination, dueTick, startedAt, recordBack, watcher, second);
+            return new Pending(destination, dueTick, startedAt, recordBack, watcher, second, instant);
+        }
+    }
+
+    /**
+     * How long a due teleport waits for its destination chunk to finish loading before giving up.
+     * Generating a fresh chunk with its neighbours takes seconds on a heavy pack; ten is generous.
+     */
+    private static final long LOAD_GRACE_TICKS = 200;
+
+    /**
+     * ⚠ Whether the destination can be read without the server thread waiting for it.
+     *
+     * <p>{@link SafeLoc} reads blocks at the far end, and a block read in a chunk that is not loaded
+     * loads it — or <b>generates</b> it — right there on the server thread. A {@code /world} or a
+     * {@code /tppos} into fresh land was a multi-second "Can't keep up", where vanilla's own
+     * teleport would have queued the load and carried on. So a teleport never reads an unloaded
+     * destination: it asks for the chunk with a ticket and waits for it on later ticks.</p>
+     */
+    private static boolean loaded(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    /**
+     * Ask for the destination chunk to be loaded, in the background. The portal ticket — vanilla's
+     * own for "somebody is about to arrive here" — lasts fifteen seconds and is renewed every
+     * second of a countdown, so a warmup is also the time the far end spends loading.
+     */
+    private static void preload(MinecraftServer server, Waypoint where) {
+        ServerLevel level = where.level(server);
+        if (level != null) {
+            level.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.PORTAL,
+                    net.minecraft.world.level.ChunkPos.containing(where.blockPos()), 1);
         }
     }
 
@@ -190,6 +222,15 @@ public final class Teleports {
         int warmup = relief.warmup() ? 0 : StandardsConfig.TELEPORT_WARMUP.get();
         if (warmup <= 0 || StandardsPermissions.has(player, StandardsPermissions.TP_INSTANT)) {
             Optional<Waypoint> now = destination.get();
+            ServerLevel there = now.map(w -> w.level(server)).orElse(null);
+            if (there != null && !loaded(there, now.get().blockPos())) {
+                // Not refused and not a countdown: it lands as soon as the chunk is there, and the
+                // arrival message is the watcher's, so the player hears it when it happens.
+                preload(server, now.get());
+                WARMING.put(player.getUUID(), new Pending(destination, server.getTickCount(),
+                        player.position(), recordBack, watcher, 0, true));
+                return Attempt.done();
+            }
             if (now.isPresent() && perform(player, now.get(), recordBack)) {
                 watcher.onArrive(player);
                 return Attempt.done();
@@ -198,8 +239,9 @@ public final class Teleports {
             return Attempt.refused(Refusal.UNSAFE, 0);
         }
 
+        preload(server, preview);
         WARMING.put(player.getUUID(), new Pending(destination,
-                server.getTickCount() + warmup * 20L, player.position(), recordBack, watcher, -1));
+                server.getTickCount() + warmup * 20L, player.position(), recordBack, watcher, -1, false));
         return Attempt.queued(warmup);
     }
 
@@ -315,7 +357,8 @@ public final class Teleports {
             if (player == null) return true; // logged out mid-warmup
             Pending pending = entry.getValue();
 
-            if (cancelOnMove && player.position().distanceToSqr(pending.startedAt()) > 0.25D) {
+            if (cancelOnMove && !pending.instant()
+                    && player.position().distanceToSqr(pending.startedAt()) > 0.25D) {
                 Feedback.chat(player, Lang.get("msg.tp.warmup_moved"));
                 pending.watcher().onCancel(player, CancelReason.MOVED);
                 return true;
@@ -327,12 +370,23 @@ public final class Teleports {
                 // status" line, and it does not bury chat under five identical messages.
                 int secondsLeft = (int) Math.ceil((pending.dueTick() - now) / 20.0D);
                 if (secondsLeft != pending.lastSecondShown()) {
+                    // Renewed each second: the destination may move (an accepted /tpa), and the
+                    // ticket would otherwise lapse during a long warmup.
+                    pending.destination().get().ifPresent(w -> preload(server, w));
                     Feedback.actionBar(player, Lang.fmt("msg.tp.warmup_tick", "sec", secondsLeft));
                     entry.setValue(pending.withSecondShown(secondsLeft));
                 }
                 return false;
             }
             Optional<Waypoint> arrival = pending.destination().get();
+            ServerLevel there = arrival.map(w -> w.level(server)).orElse(null);
+            if (there != null && !loaded(there, arrival.get().blockPos())) {
+                if (now < pending.dueTick() + LOAD_GRACE_TICKS) {
+                    preload(server, arrival.get());
+                    return false;   // still loading; ask again next tick
+                }
+                arrival = Optional.empty();   // never arrived: say so rather than hang
+            }
             if (arrival.isPresent() && perform(player, arrival.get(), pending.recordBack())) {
                 pending.watcher().onArrive(player);
             } else {
