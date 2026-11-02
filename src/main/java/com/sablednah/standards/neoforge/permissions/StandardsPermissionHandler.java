@@ -10,6 +10,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import com.sablednah.standards.Standards;
 import com.sablednah.standards.StandardsConfig;
@@ -142,8 +144,35 @@ public final class StandardsPermissionHandler implements IPermissionHandler {
         if (server == null) {
             return Optional.empty();
         }
-        return PermissionRules.resolve(tiers(PermissionStore.get(server), player), node);
+        PermissionStore store = PermissionStore.get(server);
+        String fallback = StandardsConfig.DEFAULT_PERMISSION_GROUP.get();
+        Cache c = cache;
+        if (c.store() != store || c.edits() != store.edits() || !c.fallback().equals(fallback)) {
+            c = new Cache(store, store.edits(), fallback);
+            cache = c;
+        }
+        return c.answers().computeIfAbsent(player, p -> new ConcurrentHashMap<>())
+                .computeIfAbsent(node, n -> PermissionRules.resolve(tiers(store, player), n));
     }
+
+    /**
+     * Answers already worked out, thrown away whole on any edit.
+     *
+     * <p>⚠ Every check used to rebuild the player's group chain and scan every rule in it, and
+     * this is the price <em>every mod</em> pays per permission check while Standards is the active
+     * handler — the vanish see-through check alone asks once per vanished player per viewer per
+     * tick. Answers only change when the store does (or the default group is renamed in config),
+     * so the cache is keyed on exactly those: the store instance, its edit count, and the
+     * fallback's name. A second world gets a new store, so nothing carries across.</p>
+     */
+    private record Cache(PermissionStore store, long edits, String fallback,
+            Map<UUID, Map<String, Optional<PermissionRules.Answer>>> answers) {
+        Cache(PermissionStore store, long edits, String fallback) {
+            this(store, edits, fallback, new ConcurrentHashMap<>());
+        }
+    }
+
+    private static volatile Cache cache = new Cache(null, -1, "");
 
     /**
      * The scope chain for a player, nearest first.
