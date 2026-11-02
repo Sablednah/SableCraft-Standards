@@ -48,6 +48,8 @@ public final class StandardsConfig {
     public static final ModConfigSpec.IntValue GROUP_HOME_LIMIT;
     public static final ModConfigSpec.BooleanValue GROUP_TP_SKIP_COOLDOWN;
     public static final ModConfigSpec.BooleanValue GROUP_TP_SKIP_WARMUP;
+    public static final ModConfigSpec.ConfigValue<String> SERVER_GROUP;
+    public static final ModConfigSpec.BooleanValue SERVER_GROUP_REJOIN;
     public static final ModConfigSpec.BooleanValue ENABLE_SPAWN;
     public static final ModConfigSpec.BooleanValue ENABLE_SELFCARE;
     public static final ModConfigSpec.BooleanValue ENABLE_SPEED;
@@ -228,6 +230,21 @@ public final class StandardsConfig {
                         "your own group is exactly who you would arrange that with. Turn it on for",
                         "a co-operative server where nobody is fighting anybody.")
                 .define("groupTeleportSkipsWarmup", false);
+        SERVER_GROUP = BUILDER
+                .comment("A group everyone is put in: one world, one party. Blank for none, the default.",
+                        "The first player to log in founds it and owns it; everybody after them who is",
+                        "in no group is put in on login. Remembered by id once made, so the owner",
+                        "renaming it changes nothing. If a group of this name already exists, that one",
+                        "is used, so an admin can found it first.",
+                        "",
+                        "NOT the same as permissions.defaultGroup or permissions.startingGroup: those",
+                        "are permission groups (/rank); this is a /group.")
+                .define("serverGroup", "");
+        SERVER_GROUP_REJOIN = BUILDER
+                .comment("Whether someone who left the server group (or was kicked from it) is put",
+                        "back in on their next login. Off by default: /group leave should mean it.",
+                        "Turn it on where everyone must always be in the one party.")
+                .define("serverGroupRejoin", false);
         ENABLE_SMITE = BUILDER
                 .comment("/smite — lightning on a target or wherever you are looking. Op-gated.")
                 .define("smite", true);

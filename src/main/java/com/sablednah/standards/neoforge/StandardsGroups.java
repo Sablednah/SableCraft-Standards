@@ -77,13 +77,17 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
                 .apply(i, Invite::new));
     }
 
-    private record Snapshot(List<Entry> groups, List<Invite> invites, List<GroupHome> homes) {
+    private record Snapshot(List<Entry> groups, List<Invite> invites, List<GroupHome> homes,
+            String serverGroup, List<UUID> leftServerGroup) {
         static final Codec<Snapshot> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Entry.CODEC.listOf().optionalFieldOf("groups", List.of()).forGetter(Snapshot::groups),
                 Invite.CODEC.listOf().optionalFieldOf("invites", List.of())
                         .forGetter(Snapshot::invites),
                 GroupHome.CODEC.listOf().optionalFieldOf("homes", List.of())
-                        .forGetter(Snapshot::homes))
+                        .forGetter(Snapshot::homes),
+                Codec.STRING.optionalFieldOf("serverGroup", "").forGetter(Snapshot::serverGroup),
+                UUIDUtil.STRING_CODEC.listOf().optionalFieldOf("leftServerGroup", List.of())
+                        .forGetter(Snapshot::leftServerGroup))
                 .apply(i, Snapshot::new));
     }
 
@@ -100,6 +104,13 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
     private final Map<String, Long> invites = new LinkedHashMap<>();
     /** "groupId|homename" → where. Shared, so it outlives any one member leaving. */
     private final Map<String, com.sablednah.standards.core.Waypoint> homes = new LinkedHashMap<>();
+    /**
+     * The id of the group {@code serverGroup} puts everyone in, recorded the first time it is
+     * made. By id, so the owner renaming it does not make the next login found a second one.
+     */
+    private String serverGroupId = "";
+    /** Who left the server group (or was kicked) and so is not put back in on login. */
+    private final java.util.Set<UUID> leftServerGroup = new java.util.LinkedHashSet<>();
 
     private StandardsGroups() {}
 
@@ -107,6 +118,8 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
         snapshot.groups().forEach(g -> groups.put(g.id(), g));
         snapshot.invites().forEach(i -> invites.put(key(i.group(), i.player()), i.at()));
         snapshot.homes().forEach(h -> homes.put(homeKey(h.group(), h.name()), h.where()));
+        serverGroupId = snapshot.serverGroup();
+        leftServerGroup.addAll(snapshot.leftServerGroup());
     }
 
     private Snapshot snapshot() {
@@ -120,7 +133,8 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
             int split = k.indexOf('|');
             savedHomes.add(new GroupHome(k.substring(0, split), k.substring(split + 1), where));
         });
-        return new Snapshot(List.copyOf(groups.values()), out, savedHomes);
+        return new Snapshot(List.copyOf(groups.values()), out, savedHomes,
+                serverGroupId, List.copyOf(leftServerGroup));
     }
 
     public static StandardsGroups get(MinecraftServer server) {
@@ -264,8 +278,44 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
         groups.put(groupId, new Entry(entry.id(), entry.name(), entry.owner(),
                 List.copyOf(members), entry.tag()));
         invites.remove(key(groupId, player));
+        leftServerGroup.remove(player);
         setDirty();
         return true;
+    }
+
+    /**
+     * Put a player in without an invite: the server group, on login. Same result as an accepted
+     * invite, and false for the same reasons — no such group, or already in one.
+     */
+    public boolean admit(String groupId, UUID player) {
+        Entry entry = groups.get(groupId);
+        if (entry == null || of(player).isPresent()) {
+            return false;
+        }
+        List<UUID> members = new ArrayList<>(entry.members());
+        members.add(player);
+        groups.put(groupId, new Entry(entry.id(), entry.name(), entry.owner(),
+                List.copyOf(members), entry.tag()));
+        invites.remove(key(groupId, player));
+        leftServerGroup.remove(player);
+        setDirty();
+        return true;
+    }
+
+    public String serverGroupId() {
+        return serverGroupId;
+    }
+
+    public void setServerGroupId(String id) {
+        if (!serverGroupId.equals(id)) {
+            serverGroupId = id;
+            setDirty();
+        }
+    }
+
+    /** Whether they walked out of (or were kicked from) the server group, and so stay out. */
+    public boolean leftServerGroup(UUID player) {
+        return leftServerGroup.contains(player);
     }
 
     /**
@@ -281,6 +331,11 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
         Entry entry = groups.get(groupId);
         if (entry == null || !entry.members().contains(player)) {
             return false;
+        }
+        // Leaving and being kicked both come through here, and both should stick: a kicked player
+        // put straight back on their next login would make the kick meaningless.
+        if (groupId.equals(serverGroupId)) {
+            leftServerGroup.add(player);
         }
         if (entry.owner().equals(player)) {
             return disband(groupId);

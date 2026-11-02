@@ -83,6 +83,7 @@ public final class SelfTest {
         checkClaims();
         checkTeleportRelief();
         checkGroupNamesAreText();
+        checkServerGroup(server);
         checkCombat();
         checkAccessFallback();
         checkPermissionRules();
@@ -982,6 +983,57 @@ public final class SelfTest {
         }
         check("harm providers unregister cleanly",
                 com.sablednah.standards.api.combat.Harm.all().size() == before);
+    }
+
+    /**
+     * serverGroup, against the real store with throwaway players. Both directions: the first
+     * founds it, later ones join it, a rename does not fork it, and a leaver or a kicked player
+     * stays out unless rejoin is on. Everything made here is disbanded again, and the recorded id
+     * restored, so a server running the self-test keeps whatever server group it really has.
+     */
+    private void checkServerGroup(MinecraftServer server) {
+        StandardsGroups store = StandardsGroups.get(server);
+        String savedId = store.serverGroupId();
+        String name = "SelftestCrew" + Long.toString(System.nanoTime() % 100000, 36);
+        java.util.UUID first = java.util.UUID.randomUUID(), second = java.util.UUID.randomUUID(),
+                third = java.util.UUID.randomUUID();
+        store.setServerGroupId("");
+        try {
+            check("a blank serverGroup does nothing",
+                    ServerGroup.place(store, first, "", false).outcome() == ServerGroup.Outcome.NOTHING
+                            && store.of(first).isEmpty());
+            var founded = ServerGroup.place(store, first, name, false);
+            check("the first player founds the server group and owns it",
+                    founded.outcome() == ServerGroup.Outcome.FOUNDED
+                            && founded.group().map(g -> g.owner().equals(first)).orElse(false)
+                            && store.serverGroupId().equals(founded.group().get().id()));
+            String id = store.serverGroupId();
+            store.rename(id, name + "Renamed");
+            var joined = ServerGroup.place(store, second, name, false);
+            check("a later player joins it, even after the owner renamed it",
+                    joined.outcome() == ServerGroup.Outcome.JOINED
+                            && store.of(second).map(g -> g.id().equals(id)).orElse(false)
+                            && store.byName(name).isEmpty());
+            check("someone already in it is left alone",
+                    ServerGroup.place(store, second, name, false).outcome() == ServerGroup.Outcome.NOTHING);
+            store.leave(id, second);
+            check("a leaver is not put back on login",
+                    ServerGroup.place(store, second, name, false).outcome() == ServerGroup.Outcome.NOTHING
+                            && store.of(second).isEmpty());
+            check("...unless serverGroupRejoin is on, which also clears the mark",
+                    ServerGroup.place(store, second, name, true).outcome() == ServerGroup.Outcome.JOINED
+                            && !store.leftServerGroup(second));
+            ServerGroup.place(store, third, name, false);
+            store.leave(id, third); // what /group kick does
+            check("a kicked player stays out too",
+                    ServerGroup.place(store, third, name, false).outcome() == ServerGroup.Outcome.NOTHING);
+            store.invite(id, third);
+            check("an invite still brings a leaver back, and clears the mark",
+                    store.join(id, third) && !store.leftServerGroup(third));
+        } finally {
+            store.byId(store.serverGroupId()).ifPresent(g -> store.disband(g.id()));
+            store.setServerGroupId(savedId);
+        }
     }
 
     /**

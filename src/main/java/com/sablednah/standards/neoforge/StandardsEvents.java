@@ -99,6 +99,7 @@ public final class StandardsEvents {
         // months, and starting their clock now is the only honest option available.
         data.rememberFirstSeen(player.getUUID(), System.currentTimeMillis());
         placeInStartingGroup(player);
+        ServerGroup.onLogin(player);
         if (StandardsConfig.ENABLE_ECONOMY.get() && Economy.isAvailable()) {
             Economy.createAccount(player.getUUID());
         }
