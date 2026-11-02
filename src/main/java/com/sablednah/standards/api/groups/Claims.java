@@ -37,6 +37,27 @@ public final class Claims {
 
     private static final Logger LOG = LogUtils.getLogger();
 
+    /** When each "provider threw" line was last logged, keyed by the message's first argument pair. */
+    private static final java.util.Map<String, Long> LAST_COMPLAINT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * An ERROR at most once a minute per message and provider.
+     *
+     * <p>⚠ The fire mixins ask {@code griefAllowed} dozens of times per burning block per tick, so a
+     * provider that throws on every call wrote a full stack trace dozens of times a tick — a log
+     * flood that is itself a lag source, and buries the first, useful copy.</p>
+     */
+    private static void complain(String format, Object... args) {
+        String key = format + "|" + (args.length > 0 ? args[0] : "");
+        long now = System.currentTimeMillis();
+        Long last = LAST_COMPLAINT.get(key);
+        if (last != null && now - last < 60_000L) {
+            return;
+        }
+        LAST_COMPLAINT.put(key, now);
+        LOG.error(format, args);
+    }
+
     private static volatile ClaimProvider provider;
 
     /**
@@ -80,7 +101,7 @@ public final class Claims {
             Optional<Group> found = p.owner(level, chunk);
             return found == null ? Optional.empty() : found;
         } catch (RuntimeException e) {
-            LOG.error("Standards: claims provider '{}' threw on owner(); treating as wilderness",
+            complain("Standards: claims provider '{}' threw on owner(); treating as wilderness",
                     p.id(), e);
             return Optional.empty();
         }
@@ -103,7 +124,7 @@ public final class Claims {
         try {
             return p.mayModify(player, level, pos);
         } catch (RuntimeException e) {
-            LOG.error("Standards: claims provider '{}' threw on mayModify(); permitting", p.id(), e);
+            complain("Standards: claims provider '{}' threw on mayModify(); permitting", p.id(), e);
             return true;
         }
     }
@@ -127,7 +148,7 @@ public final class Claims {
         try {
             return p.pvpAllowed(level, pos);
         } catch (RuntimeException e) {
-            LOG.error("Standards: claims provider '{}' threw on pvpAllowed(); permitting", p.id(), e);
+            complain("Standards: claims provider '{}' threw on pvpAllowed(); permitting", p.id(), e);
             return true;
         }
     }
@@ -156,7 +177,7 @@ public final class Claims {
         try {
             return p.griefAllowed(level, pos);
         } catch (RuntimeException e) {
-            LOG.error("Standards: claims provider '{}' threw on griefAllowed(); refusing the "
+            complain("Standards: claims provider '{}' threw on griefAllowed(); refusing the "
                     + "grief, since permitting it is the failure that cannot be undone", p.id(), e);
             return false;
         }

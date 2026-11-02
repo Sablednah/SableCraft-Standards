@@ -222,20 +222,6 @@ public final class StandardsEvents {
     }
 
     /**
-     * Mobs do not notice someone who is not there.
-     *
-     * <p>The entity tracker hides a vanished player from other <em>players</em>; it says nothing
-     * about mob AI, which happily keeps pathing toward an invisible staff member. A zombie
-     * following nothing across a build is the tell that gives a half-built vanish away.</p>
-     */
-    @SubscribeEvent
-    static void onChangeTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
-        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer target && Vanish.isVanished(target)) {
-            event.setCanceled(true);
-        }
-    }
-
-    /**
      * Re-apply the switches <em>before</em> the client is told anything, on death.
      *
      * <p>{@code PlayerList.respawn} runs in this order:</p>

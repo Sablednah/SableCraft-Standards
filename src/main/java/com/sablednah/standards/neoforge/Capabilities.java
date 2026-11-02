@@ -70,6 +70,11 @@ public final class Capabilities {
 
     /** Work out what this player may do, and hand it over — if they are listening at all. */
     public static void send(ServerPlayer player) {
+        // Asked first, not at the send: every predicate below — other mods' included — was being
+        // evaluated twice a second for vanilla players who can never receive the answer.
+        if (!Net.listening(player, CapabilitiesPayload.TYPE)) {
+            return;
+        }
         Set<String> actions = new LinkedHashSet<>();
         Set<String> active = new LinkedHashSet<>();
         Map<String, String> hints = new LinkedHashMap<>();
