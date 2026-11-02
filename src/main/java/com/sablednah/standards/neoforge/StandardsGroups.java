@@ -100,6 +100,13 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
 
     /** Keyed by id, which never changes; the name is just a field. */
     private final Map<String, Entry> groups = new LinkedHashMap<>();
+    /**
+     * Player → the id of the group they are in. Kept in step by {@link #putGroup} and
+     * {@link #removeGroup}, the only two places {@link #groups} changes. Without it "which group is
+     * this player in" walked every member of every group — and {@code serverGroup} puts every
+     * player the server has ever seen into one list, on a path chat and {@code /tpa} take.
+     */
+    private final Map<UUID, String> memberOf = new java.util.HashMap<>();
     /** "groupId|uuid" → when it was sent. Invites persist: one lost to a restart is a puzzle. */
     private final Map<String, Long> invites = new LinkedHashMap<>();
     /** "groupId|homename" → where. Shared, so it outlives any one member leaving. */
@@ -115,7 +122,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
     private StandardsGroups() {}
 
     private StandardsGroups(Snapshot snapshot) {
-        snapshot.groups().forEach(g -> groups.put(g.id(), g));
+        snapshot.groups().forEach(this::putGroup);
         snapshot.invites().forEach(i -> invites.put(key(i.group(), i.player()), i.at()));
         snapshot.homes().forEach(h -> homes.put(homeKey(h.group(), h.name()), h.where()));
         serverGroupId = snapshot.serverGroup();
@@ -182,7 +189,29 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
      * the point at which it stops being lightweight.</p>
      */
     public Optional<Entry> of(UUID player) {
-        return groups.values().stream().filter(g -> g.members().contains(player)).findFirst();
+        String id = memberOf.get(player);
+        return id == null ? Optional.empty() : Optional.ofNullable(groups.get(id));
+    }
+
+    /** The id of the group this player is in, or null. One lookup: safe on any hot path. */
+    public @org.jspecify.annotations.Nullable String groupIdOf(UUID player) {
+        return memberOf.get(player);
+    }
+
+    private void putGroup(Entry entry) {
+        Entry old = groups.put(entry.id(), entry);
+        if (old != null) {
+            old.members().forEach(m -> memberOf.remove(m, entry.id()));
+        }
+        entry.members().forEach(m -> memberOf.put(m, entry.id()));
+    }
+
+    private @org.jspecify.annotations.Nullable Entry removeGroup(String groupId) {
+        Entry old = groups.remove(groupId);
+        if (old != null) {
+            old.members().forEach(m -> memberOf.remove(m, groupId));
+        }
+        return old;
     }
 
     public List<Entry> all() {
@@ -251,7 +280,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
             return Optional.empty();
         }
         Entry entry = new Entry(freshId(), name, owner, List.of(owner), "");
-        groups.put(entry.id(), entry);
+        putGroup(entry);
         setDirty();
         return Optional.of(entry);
     }
@@ -275,7 +304,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
         }
         List<UUID> members = new ArrayList<>(entry.members());
         members.add(player);
-        groups.put(groupId, new Entry(entry.id(), entry.name(), entry.owner(),
+        putGroup(new Entry(entry.id(), entry.name(), entry.owner(),
                 List.copyOf(members), entry.tag()));
         invites.remove(key(groupId, player));
         leftServerGroup.remove(player);
@@ -294,7 +323,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
         }
         List<UUID> members = new ArrayList<>(entry.members());
         members.add(player);
-        groups.put(groupId, new Entry(entry.id(), entry.name(), entry.owner(),
+        putGroup(new Entry(entry.id(), entry.name(), entry.owner(),
                 List.copyOf(members), entry.tag()));
         invites.remove(key(groupId, player));
         leftServerGroup.remove(player);
@@ -342,7 +371,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
         }
         List<UUID> members = new ArrayList<>(entry.members());
         members.remove(player);
-        groups.put(groupId, new Entry(entry.id(), entry.name(), entry.owner(),
+        putGroup(new Entry(entry.id(), entry.name(), entry.owner(),
                 List.copyOf(members), entry.tag()));
         setDirty();
         return true;
@@ -370,7 +399,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
                 return false;
             }
         }
-        groups.put(groupId, new Entry(entry.id(), entry.name(), entry.owner(), entry.members(), tag));
+        putGroup(new Entry(entry.id(), entry.name(), entry.owner(), entry.members(), tag));
         setDirty();
         return true;
     }
@@ -417,7 +446,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
     }
 
     public boolean disband(String groupId) {
-        if (groups.remove(groupId) == null) {
+        if (removeGroup(groupId) == null) {
             return false;
         }
         invites.keySet().removeIf(k -> k.startsWith(groupId + "|"));
@@ -446,7 +475,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
         if (clash.isPresent() && !clash.get().id().equals(groupId)) {
             return false;
         }
-        groups.put(groupId, new Entry(entry.id(), newName, entry.owner(), entry.members(),
+        putGroup(new Entry(entry.id(), newName, entry.owner(), entry.members(),
                 entry.tag()));
         setDirty();
         return true;
