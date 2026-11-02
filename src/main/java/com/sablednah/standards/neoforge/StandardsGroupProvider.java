@@ -98,13 +98,13 @@ public final class StandardsGroupProvider implements GroupProvider {
 
     @Override
     public Optional<Group> byName(String name) {
-        return StandardsGroups.get(server).byName(name).map(StandardsGroupProvider::wrap);
+        return StandardsGroups.get(server).byName(name).map(this::wrap);
     }
 
     @Override
     public Collection<Group> all() {
         return StandardsGroups.get(server).all().stream()
-                .map(StandardsGroupProvider::wrap)
+                .map(this::wrap)
                 .map(g -> (Group) g)
                 .toList();
     }
@@ -112,11 +112,11 @@ public final class StandardsGroupProvider implements GroupProvider {
     /**
      * A live view rather than a snapshot.
      *
-     * <p>Holds the entry it was built from, so {@code contains()} answers without another lookup
-     * — it sits on the grief-check path once claims arrive, and walking saved data per block break
-     * would be a poor thing to have built in.</p>
+     * <p>{@code contains()} asks the store's member index — one map lookup — rather than the
+     * member list it was built from. It sits on the grief-check path, and since
+     * {@code serverGroup} that list can hold every player the server has ever seen.</p>
      */
-    private static Group wrap(StandardsGroups.Entry entry) {
+    private Group wrap(StandardsGroups.Entry entry) {
         return new Group() {
             @Override
             public GroupKind kind() {
@@ -135,7 +135,7 @@ public final class StandardsGroupProvider implements GroupProvider {
 
             @Override
             public boolean contains(UUID player) {
-                return entry.members().contains(player);
+                return entry.id().equals(StandardsGroups.get(server).groupIdOf(player));
             }
 
             @Override
