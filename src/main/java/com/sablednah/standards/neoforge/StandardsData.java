@@ -114,8 +114,13 @@ public final class StandardsData extends SavedData {
     private final Map<UUID, String> nicks = new LinkedHashMap<>();
     /** When we first saw each player, in epoch millis. The wall clock a promotion can wait on. */
     private final Map<UUID, Long> firstSeen = new LinkedHashMap<>();
-    /** Minutes each player has been online and NOT away. See {@code Promotions}. */
+    /**
+     * Only ever holds a pre-split save's minutes, until {@link #get} moves them into
+     * {@link Playtime}. Empty in steady state, so the main file stops carrying them.
+     */
     private final Map<UUID, Long> playedMinutes = new LinkedHashMap<>();
+    /** Where the minutes actually live. Set by {@link #get}; see {@link Playtime} for why. */
+    private Playtime playtime;
     /**
      * {@code "uuid|item id"} to the command bound to it.
      *
@@ -165,7 +170,16 @@ public final class StandardsData extends SavedData {
 
     /** The single instance for this save. Stored on the overworld so there is one ledger. */
     public static StandardsData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        StandardsData data = server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        if (data.playtime == null) {
+            data.playtime = Playtime.get(server);
+            if (!data.playedMinutes.isEmpty()) {
+                data.playtime.adopt(data.playedMinutes);
+                data.playedMinutes.clear();
+                data.setDirty();
+            }
+        }
+        return data;
     }
 
     // --- names ---
@@ -241,12 +255,12 @@ public final class StandardsData extends SavedData {
 
     /** Everybody we have counted a minute for, for the playtime board. */
     public List<UUID> playersWithPlaytime() {
-        return List.copyOf(playedMinutes.keySet());
+        return playtime.players();
     }
 
     /** Minutes online and not away. Zero for anybody we have not counted yet. */
     public long playedMinutes(UUID player) {
-        return playedMinutes.getOrDefault(player, 0L);
+        return playtime.of(player);
     }
 
     /**
@@ -261,8 +275,7 @@ public final class StandardsData extends SavedData {
         if (minutes <= 0) {
             return;
         }
-        playedMinutes.merge(player, minutes, Long::sum);
-        setDirty();
+        playtime.add(player, minutes);   // dirties the small file, not this one
     }
 
     /**
@@ -277,7 +290,7 @@ public final class StandardsData extends SavedData {
      */
     public void forgetTiming(UUID player) {
         boolean changed = firstSeen.remove(player) != null;
-        changed |= playedMinutes.remove(player) != null;
+        playtime.forget(player);
         if (changed) {
             setDirty();
         }

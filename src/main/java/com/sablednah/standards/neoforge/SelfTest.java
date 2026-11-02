@@ -84,6 +84,8 @@ public final class SelfTest {
         checkTeleportRelief();
         checkGroupNamesAreText();
         checkServerGroup(server);
+        checkPermissionCache(server);
+        checkPlaytimeStore(server);
         checkCombat();
         checkAccessFallback();
         checkPermissionRules();
@@ -991,6 +993,57 @@ public final class SelfTest {
      * stays out unless rejoin is on. Everything made here is disbanded again, and the recorded id
      * restored, so a server running the self-test keeps whatever server group it really has.
      */
+    /**
+     * The permission answer cache follows every edit. A cache that outlived one would mean a
+     * {@code /rank} grant or revoke doing nothing until a restart — reported as a broken command.
+     */
+    /**
+     * Playtime lives in its own file now, and a pre-split save's minutes are adopted without being
+     * doubled. Driven through {@code StandardsData}, which is what every caller uses.
+     */
+    private void checkPlaytimeStore(MinecraftServer server) {
+        StandardsData data = StandardsData.get(server);
+        Playtime playtime = Playtime.get(server);
+        UUID who = UUID.nameUUIDFromBytes("standards-selftest-playtime".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try {
+            data.addPlayedMinutes(who, 5);
+            check("a minute counted through StandardsData lands in the playtime file",
+                    playtime.of(who) == 5 && data.playedMinutes(who) == 5);
+            playtime.adopt(java.util.Map.of(who, 3L));
+            check("adopting an older, smaller count keeps the larger",
+                    data.playedMinutes(who) == 5);
+            playtime.adopt(java.util.Map.of(who, 9L));
+            check("...and a larger one replaces it rather than adding",
+                    data.playedMinutes(who) == 9);
+        } finally {
+            data.forgetTiming(who);
+        }
+        check("forgetting clears it", data.playedMinutes(who) == 0);
+    }
+
+    private void checkPermissionCache(MinecraftServer server) {
+        var store = com.sablednah.standards.neoforge.permissions.PermissionStore.get(server);
+        UUID who = UUID.nameUUIDFromBytes("standards-selftest-permcache".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String node = "standards.selftest.cachecheck";
+        try {
+            check("an unset node has no answer",
+                    com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler.explain(who, node).isEmpty());
+            store.setPlayerNode(who, node, true);
+            check("a grant is seen at once, through the cache",
+                    com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler.explain(who, node)
+                            .map(a -> a.allowed()).orElse(false));
+            store.setPlayerNode(who, node, false);
+            check("...and so is a deny over it",
+                    com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler.explain(who, node)
+                            .map(a -> !a.allowed()).orElse(false));
+            store.setPlayerNode(who, node, null);
+            check("...and clearing it",
+                    com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler.explain(who, node).isEmpty());
+        } finally {
+            store.setPlayerNode(who, node, null);
+        }
+    }
+
     private void checkServerGroup(MinecraftServer server) {
         StandardsGroups store = StandardsGroups.get(server);
         String savedId = store.serverGroupId();

@@ -33,6 +33,24 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 public final class PermissionStore extends SavedData {
 
     /**
+     * Bumped on every edit, so the handler's answer cache knows when it is stale. Every edit below
+     * already ends in {@code setDirty()}, so that is where it is counted — one place rather than
+     * nine, and an edit added later is counted without anybody remembering to.
+     */
+    private volatile long edits;
+
+    @Override
+    public void setDirty() {
+        edits++;
+        super.setDirty();
+    }
+
+    /** See {@link #edits}. */
+    public long edits() {
+        return edits;
+    }
+
+    /**
      * One group.
      *
      * @param name    as it was typed; the lookup key is this lowercased

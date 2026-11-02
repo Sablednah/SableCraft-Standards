@@ -193,6 +193,7 @@ config value and config is not loaded while mods are still being constructed.
 | Where | What | Why |
 |---|---|---|
 | `StandardsData` (SavedData, overworld) | homes, warps, spawn, balances, name cache | **Offline access.** `/eco give` a sleeping player, `/baltop`, admin home cleanup — all questions about someone not online, and player attachments are not loaded then. |
+| `Playtime` (SavedData, overworld, `standards/playtime.dat`) | active minutes per player | **Its write rate.** Promotions add a minute per player per minute, which kept `StandardsData` permanently dirty and re-encoded every home and balance each autosave. Reached only through `StandardsData`'s playtime methods; a pre-split save's `playedMinutes` is adopted on first open (larger wins). |
 | `PlayerState` (attachment, `copyOnDeath`) | fly/god flags, the `/back` trail | Belongs to the player and must survive death — `copyOnDeath` is the entire point of `/back`. |
 | static maps in the owning service | teleport warmups, cooldowns, (later) tpa requests | A pending teleport or a cooldown that survives a restart is worse than losing it. |
 
