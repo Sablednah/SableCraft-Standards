@@ -74,9 +74,10 @@ public final class ServerGroup {
         }
         Feedback.chat(player, Lang.fmt("msg.group.server_joined", "name", group.name()));
         String joined = Lang.fmt("msg.group.member_joined", "player", player.getName().getString());
-        for (UUID member : group.members()) {
-            ServerPlayer online = member.equals(player.getUUID()) ? null : server.getPlayerList().getPlayer(member);
-            if (online != null) {
+        // Walk who is online, not who is a member: the server group holds everyone ever seen.
+        StandardsGroups store = StandardsGroups.get(server);
+        for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+            if (online != player && group.id().equals(store.groupIdOf(online.getUUID()))) {
                 Feedback.chat(online, joined);
             }
         }
