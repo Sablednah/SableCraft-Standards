@@ -153,6 +153,8 @@ public final class Lang {
         def("msg.group.invites_waiting", "{term.prefix} &7Waiting for an answer: &f{list}&7.");
         def("msg.group.no_invite", "&cYou have no invite to &f{name}&c.");
         def("msg.group.joined", "{term.prefix} &7You joined &f{name}&7.");
+        def("msg.group.server_founded", "{term.prefix} &7First one here, so &f{name}&7 is yours. Everyone who joins after you will be put in it.");
+        def("msg.group.server_joined", "{term.prefix} &7You've been put in &f{name}&7 with everyone else. &8(/group leave if you'd rather not be)");
         def("msg.group.denied", "{term.prefix} &7Turned down &f{name}&7.");
         def("msg.group.member_joined", "{term.prefix} &f{player}&7 joined the {term.group}.");
         def("msg.group.member_left", "{term.prefix} &f{player}&7 left the {term.group}.");
