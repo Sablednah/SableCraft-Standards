@@ -58,7 +58,12 @@ rem auto-provisioned by the foojay resolver in settings.gradle. That is why
 rem there is no version switch here - the toolchain already knows, from
 rem gradle.properties, and one JDK that can bootstrap is all this needs.
 rem ---------------------------------------------------------------------
-set "JAVA_HOME=%USERPROFILE%\curseforge\minecraft\Install\runtime\java-runtime-delta\windows-x64\java-runtime-delta"
+rem CurseForge moved its data to D:\minecraft on 2026-11-03; the old home is kept
+rem as a fallback for a machine that never moved it.
+set "JAVA_HOME=D:\minecraft\Install\runtime\java-runtime-delta\windows-x64\java-runtime-delta"
+if not exist "%JAVA_HOME%\bin\javac.exe" (
+    set "JAVA_HOME=%USERPROFILE%\curseforge\minecraft\Install\runtime\java-runtime-delta\windows-x64\java-runtime-delta"
+)
 if not exist "%JAVA_HOME%\bin\javac.exe" (
     echo Could not find a JDK - note a JDK, not a JRE - at:
     echo   %JAVA_HOME%
