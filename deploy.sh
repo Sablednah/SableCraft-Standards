@@ -14,7 +14,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-INSTANCES_DIR="/mnt/c/Users/darre/curseforge/minecraft/Instances"
+# CurseForge moved its instances to D:\minecraft on 2026-11-03; the old C: path no longer exists.
+# Override with INSTANCES_DIR=... for a machine that keeps them elsewhere.
+INSTANCES_DIR="${INSTANCES_DIR:-/mnt/d/minecraft/Instances}"
 WITH_FACTIONS="${WITH_FACTIONS:-1}"
 
 # No system Java. Borrow the portable JDK from the first mod in the series. Honour a JAVA_HOME the
@@ -56,7 +58,7 @@ else
                 ls "$d"/standards-*.jar >/dev/null 2>&1 && echo "$d"
             done)
 fi
-[ "${#targets[@]}" -gt 0 ] || { echo "!! No instances found to deploy to." >&2; exit 1; }
+[ "${#targets[@]}" -gt 0 ] || { echo "!! No instances found to deploy to, under $INSTANCES_DIR." >&2; exit 1; }
 
 # --- build -----------------------------------------------------------------------------------
 
