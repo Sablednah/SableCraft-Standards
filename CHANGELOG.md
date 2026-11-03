@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.13.1 — 2026-11-03
+
+### Added
+
+- **One group for the whole server.** Set `commands.serverGroup` to a name and everyone who logs in
+  without a group is put in it — the first player founds it. Made for a server that plays as one
+  crew, where party quests and shared homes should just work. Someone who leaves (or is kicked)
+  stays out unless `commands.serverGroupRejoin` is on; the owner can't leave it. Renaming the group
+  doesn't make the next login found a second one.
+
+### Fixed
+
+- **Teleporting into unloaded land could freeze the server for seconds.** `/home`, `/warp`, `/back`,
+  `/spawn`, `/world`, `/tppos` and the rest checked the landing spot by reading blocks there, which
+  loaded — or generated — the chunk while the whole server waited. The destination now loads in the
+  background (during the warmup, when there is one) and you land as soon as it is ready.
+- **`vanish.targeted` could not be turned on.** A second handler always stopped mobs targeting a
+  vanished player, whatever the setting said.
+
+### Performance
+
+- **Permission checks are cached** when Standards is the permission handler, and the cache is
+  thrown away on any `/rank` edit, so a grant still takes effect immediately.
+- **Playtime has a save file of its own** (`standards/playtime.dat`). Counting a minute for every
+  player every minute meant the main file — homes, warps, balances — was rewritten on every
+  autosave. Existing playtime is moved across on the first start.
+- **Group membership is one lookup** rather than a walk of every member of every group, which
+  matters once one server-wide group holds everybody.
+- **Vanilla players no longer cost the action-bar poll** they can never receive.
+- **A broken claims provider is reported once a minute**, not dozens of times per burning block.
+
 ## 1.12.0 — 2026-10-29
 
 ### Added
