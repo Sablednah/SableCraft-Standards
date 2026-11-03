@@ -30,8 +30,7 @@ public final class Playtime extends SavedData {
                     .xmap(Playtime::new, p -> Map.copyOf(p.minutes));
 
     public static final SavedDataType<Playtime> TYPE = new SavedDataType<>(
-            net.minecraft.resources.Identifier.fromNamespaceAndPath("standards", "playtime"),
-            Playtime::new, CODEC, null);
+            "standards_playtime", Playtime::new, CODEC, null);
 
     private final Map<UUID, Long> minutes = new LinkedHashMap<>();
 

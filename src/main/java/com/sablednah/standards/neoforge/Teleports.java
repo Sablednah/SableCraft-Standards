@@ -96,7 +96,7 @@ public final class Teleports {
         ServerLevel level = where.level(server);
         if (level != null) {
             level.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.PORTAL,
-                    net.minecraft.world.level.ChunkPos.containing(where.blockPos()), 1);
+                    new net.minecraft.world.level.ChunkPos(where.blockPos()), 1);
         }
     }
 
