@@ -476,21 +476,6 @@ public final class StandardsEvents {
                                 to, victim.blockPosition()));
     }
 
-    /**
-     * Damage to something that is not a player, purely so the attacker can be tagged.
-     *
-     * <p>Separate from the player handler because that one returns early in several places, and a
-     * mob being hit has no god mode or vanish to consider. Normal priority: by the time this runs
-     * anything that wanted to cancel the hit has done so.</p>
-     */
-    @SubscribeEvent
-    static void onNonPlayerDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof ServerPlayer) {
-            return; // handled above, with the switches applied first
-        }
-        Combatants.onDamage(event.getEntity(), event.getSource());
-    }
-
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     static void onIncomingDamage(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
@@ -526,11 +511,26 @@ public final class StandardsEvents {
                 return;
             }
         }
+    }
 
-        Teleports.onDamaged(player);
-        // After god mode and vanish invulnerability, deliberately: a hit that never landed must
-        // not put anybody in a fight.
-        Combatants.onDamage(player, event.getSource());
+    /**
+     * What a hit that actually lands does: cancel a warmup, start a fight.
+     *
+     * <p>⚠ <b>LOWEST, and cancelled events are not delivered</b> — so this runs after every other
+     * mod has had its say. It used to sit at the end of the HIGHEST handler above, which meant a
+     * hit another mod went on to cancel (ZombieMod's {@code /zm observe}, at normal priority) had
+     * already cancelled a warmup and tagged a fight. A hit that never landed must not put anybody
+     * in a fight; the HIGHEST handler keeps only the refusals, which must come first.</p>
+     *
+     * <p>Every entity, not just players: hitting a mob tags the attacker. That used to be a
+     * separate normal-priority handler with the same cancelled-later flaw.</p>
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void onDamageLanding(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            Teleports.onDamaged(player, event.getSource());
+        }
+        Combatants.onDamage(event.getEntity(), event.getSource());
     }
 
     /**
