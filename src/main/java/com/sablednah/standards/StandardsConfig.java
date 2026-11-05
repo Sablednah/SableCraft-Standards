@@ -81,6 +81,7 @@ public final class StandardsConfig {
     public static final ModConfigSpec.IntValue TELEPORT_WARMUP;
     public static final ModConfigSpec.BooleanValue WARMUP_CANCEL_ON_MOVE;
     public static final ModConfigSpec.BooleanValue WARMUP_CANCEL_ON_DAMAGE;
+    public static final ModConfigSpec.BooleanValue WARMUP_CANCEL_ON_WORLD_DAMAGE;
     public static final ModConfigSpec.IntValue COMBAT_PVP_SECONDS;
     public static final ModConfigSpec.IntValue COMBAT_PVE_SECONDS;
     public static final ModConfigSpec.IntValue COMBAT_SKILL_SECONDS;
@@ -379,6 +380,13 @@ public final class StandardsConfig {
                 .comment("Taking damage during the warmup cancels the teleport — the anti-combat-log",
                         "half of a warmup, and the reason a warmup is worth having at all.")
                 .define("cancelOnDamage", true);
+        WARMUP_CANCEL_ON_WORLD_DAMAGE = BUILDER
+                .comment("Whether damage NOBODY caused cancels the warmup too: falling, fire, drowning,",
+                        "freezing, cactus, poison, starvation, and a thirst mod's dehydration. Off by",
+                        "default, the same rule as the combat tag: a fight needs somebody to fight.",
+                        "With it on, a starving or dehydrated player takes damage every few seconds",
+                        "and can never finish a warmup — so can never get home to fix it.")
+                .define("cancelOnWorldDamage", false);
         TELEPORT_COOLDOWN = BUILDER
                 .comment("Seconds between teleports. Bypassed by standards.teleport.nocooldown.")
                 .defineInRange("cooldownSeconds", 0, 0, 86_400);
