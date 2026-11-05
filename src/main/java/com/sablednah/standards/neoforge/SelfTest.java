@@ -86,6 +86,7 @@ public final class SelfTest {
         checkServerGroup(server);
         checkPermissionCache(server);
         checkPlaytimeStore(server);
+        checkWarmupDamage(server);
         checkCombat();
         checkAccessFallback();
         checkPermissionRules();
@@ -1001,6 +1002,30 @@ public final class SelfTest {
      * Playtime lives in its own file now, and a pre-split save's minutes are adopted without being
      * doubled. Driven through {@code StandardsData}, which is what every caller uses.
      */
+    /**
+     * Only a hit somebody dealt cancels a warmup. Reported from ZARP: a thirst mod's dehydration,
+     * ticking every few seconds, meant a thirsty player could never finish a /spawn.
+     */
+    private void checkWarmupDamage(MinecraftServer server) {
+        var level = server.overworld();
+        var sources = level.damageSources();
+        // By registry id rather than a constant: the constants moved to EntityTypes on 26.2, and
+        // this line is the same on every branch.
+        var zombie = (net.minecraft.world.entity.LivingEntity) net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                .getValue(net.minecraft.resources.Identifier.withDefaultNamespace("zombie"))
+                .create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        check("starving does not cancel a warmup", !Teleports.cancelsWarmup(sources.starve(), true, false));
+        check("...nor falling", !Teleports.cancelsWarmup(sources.fall(), true, false));
+        check("...nor freezing", !Teleports.cancelsWarmup(sources.freeze(), true, false));
+        check("a mob's hit does", zombie != null && Teleports.cancelsWarmup(sources.mobAttack(zombie), true, false));
+        check("cancelOnWorldDamage brings starving back", Teleports.cancelsWarmup(sources.starve(), true, true));
+        check("cancelOnDamage off cancels nothing",
+                zombie != null && !Teleports.cancelsWarmup(sources.mobAttack(zombie), false, true));
+        if (zombie != null) {
+            zombie.discard();
+        }
+    }
+
     private void checkPlaytimeStore(MinecraftServer server) {
         StandardsData data = StandardsData.get(server);
         Playtime playtime = Playtime.get(server);
