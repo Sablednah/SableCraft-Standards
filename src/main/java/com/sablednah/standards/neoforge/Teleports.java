@@ -323,14 +323,29 @@ public final class Teleports {
         return true;
     }
 
-    /** A player took damage; drop their queued teleport if the server wants that. */
-    public static void onDamaged(ServerPlayer player) {
-        if (!StandardsConfig.WARMUP_CANCEL_ON_DAMAGE.get()) return;
+    /**
+     * A player took damage; drop their queued teleport if the server wants that.
+     *
+     * <p>⚠ <b>Only damage somebody caused</b>, unless {@code cancelOnWorldDamage} says otherwise —
+     * a mob or a player, with projectiles and pets traced to their owners. Reported from ZARP: with
+     * a thirst mod, dehydration ticked every few seconds and a five-second {@code /spawn} could
+     * never complete, so the one player who most needed to get home never could. The combat tag
+     * had drawn this line long before (the powder-snow case); the warmup had not.</p>
+     */
+    public static void onDamaged(ServerPlayer player, net.minecraft.world.damagesource.DamageSource source) {
+        if (!cancelsWarmup(source, StandardsConfig.WARMUP_CANCEL_ON_DAMAGE.get(),
+                StandardsConfig.WARMUP_CANCEL_ON_WORLD_DAMAGE.get())) return;
         Pending dropped = WARMING.remove(player.getUUID());
         if (dropped != null) {
             Feedback.chat(player, Lang.get("msg.tp.warmup_damaged"));
             dropped.watcher().onCancel(player, CancelReason.DAMAGED);
         }
+    }
+
+    /** The whole decision, with the config passed in so the self-test can drive it. */
+    static boolean cancelsWarmup(net.minecraft.world.damagesource.DamageSource source,
+            boolean onDamage, boolean onWorldDamage) {
+        return onDamage && (onWorldDamage || com.sablednah.standards.api.combat.Combat.hasAttacker(source));
     }
 
     /** Forget everything about a player who has left. */

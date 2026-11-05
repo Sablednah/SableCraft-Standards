@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.13.2 — unreleased
+
+### Fixed
+
+- **Thirst, hunger and falling no longer cancel a teleport warmup.** Any damage cancelled it, so a
+  starving player — or a dehydrated one, with a thirst mod — took damage every few seconds and
+  could never finish a `/spawn` to get home. Now only damage somebody caused cancels it: a mob or a
+  player, arrows and pets counted as their owner's. The same rule the combat tag has always used.
+  `teleport.cancelOnWorldDamage = true` brings back the old behaviour.
+- **A hit another mod cancelled still cancelled your warmup and put you in combat.** Both now
+  happen only for damage that actually lands, after every other mod has had its say.
+
 ## 1.13.1 — 2026-11-03
 
 ### Added
