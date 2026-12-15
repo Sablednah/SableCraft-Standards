@@ -4,7 +4,7 @@ Guidance for Claude Code (claude.ai/code) when working in this repository.
 
 ## What this is
 
-**Standards** — a NeoForge server-utility mod: the commands every server ends up needing
+**Standards** — a server-utility mod for NeoForge, Forge and Fabric: the commands every server ends up needing
 (`/fly`, `/god`, `/top`, `/back`, `/home`, `/warp`, `/tpa`, …) plus a built-in economy with a
 provider API other mods drive.
 
@@ -28,10 +28,10 @@ That is a standing instruction from the owner, not a licensing constraint.
 
 | | |
 |---|---|
-| Minecraft | 1.21.11 |
-| Loader | NeoForge 21.11.42 |
-| Java | 21 |
-| Build | Gradle 9.2.1 + ModDevGradle (`net.neoforged.moddev` 2.0.141) |
+| Minecraft | 1.20.1, 1.21.1, 1.21.11, 26.1, 26.2, 26.3 — see *Twelve lines* below |
+| Loader | NeoForge (Forge on 1.20.1), and Fabric on every version |
+| Java | 17 on 1.20.1, 21 on 1.21.x, 25 on 26.x |
+| Build | Gradle + ModDevGradle on NeoForge/Forge, Loom on Fabric; exact versions in each branch's `gradle.properties` |
 | Licence | MIT (all original work) |
 | Mod id | `standards`, package `com.sablednah.standards` |
 | Display name | **SableCraft Standards** (`mod_name`); everyone says *Standards* |
@@ -49,18 +49,46 @@ optional client), `../CityWorld-ReForged/PORTING.md` is the richest source of ve
 notes, and `../ZombieMod/ZombieMod/CLAUDE.md` has the hardest-won networking lessons. **Read those
 before inventing anything.**
 
+## Twelve lines, one branch each
+
+| Minecraft | NeoForge / Forge | Fabric |
+|---|---|---|
+| 1.21.11 | `main` | `mc1.21.11-fabric` |
+| 26.1 / 26.2 / 26.3 | `mc26.1` / `mc26.2` / `mc26.3` | `mc26.1-fabric` / `mc26.2-fabric` / `mc26.3-fabric` |
+| 1.21.1 | `mc1.21.1` | `mc1.21.1-fabric` |
+| 1.20.1 | `mc1.20.1` (**Forge** 47) | `mc1.20.1-fabric` |
+
+The main checkout sits on `mc26.2`; every other branch has a worktree at
+`../SableCraft-Standards-worktrees/<branch>`. `CROSS-VERSION.md` holds what differs between them.
+**This file and every other `.md` are identical on all twelve**, so write them for all of them: where
+a fact belongs to one line, name the line.
+
+- **Write it once, cherry-pick it to the rest, self-test every one.** The Minecraft differences that
+  bite are small and silent; a green line says nothing about the next.
+- **Factions is on `main`, `mc26.1`, `mc26.2` and `mc26.3` only.** Those four need
+  `../Factions-ReForged` beside them, on the matching branch. The worktrees have none, so to build
+  `main`, `mc26.1` or `mc26.3` there, add a temporary detached Factions worktree at
+  `SableCraft-Standards-worktrees/Factions-ReForged` and remove it afterwards.
+- **The notes below were written on NeoForge and mostly hold everywhere.** On Fabric the loader layer
+  is `platform/` (permissions, and `FabricHooks`, where the Fabric-only mixins hand off) instead of
+  NeoForge's events. On 1.20.1 and 1.21.1 some of the API named here does not exist yet.
+
 ## Build & run
 
 No system Java. Borrow the portable JDK from the first mod in the series:
 
 ```bash
-export JAVA_HOME=/mnt/d/Repos/sable/MobHealth-Forge/tools/jdk21
+export JAVA_HOME=/mnt/d/Repos/sable/MobHealth-Forge/tools/jdk21   # 1.21.x, and 1.20.1 Fabric
+#                /mnt/d/Repos/sable/MobHealth-Forge/tools/jdk25      26.x
+#                /mnt/d/Repos/sable/CityWorld-ReForged/tools/jdk17   1.20.1 Forge
 export PATH="$JAVA_HOME/bin:$PATH"
 
 ./gradlew compileJava             # fast inner loop
 ./gradlew build                   # -> build/libs/standards-<version>+mc<mcver>.jar
-./gradlew runServer               # headless dedicated server on port 25569
+./gradlew runServer               # headless dedicated server; the port differs per line
 ./gradlew runServer -Pselftest    # the same, running SelfTest on ServerStartedEvent
+./gradlew runSelfTest             # FABRIC: the self-test against the shipped, remapped jar
+./scripts/selftest.sh             # either, with a verdict and an exit code; stops only its own server
 ./gradlew runClient               # dev client (needs a display)
 ./gradlew runClientBuddy          # a second client, 'TestBuddy', auto-connecting to the dev server
 ./deploy.sh                       # build + copy into the CurseForge test instance
@@ -109,6 +137,11 @@ export PATH="$JAVA_HOME/bin:$PATH"
 pass/fail block. Gradle cannot pipe stdin to a dev server console, so this is the *only* headless
 route to "does the command actually work", and it earned its keep on the very first run by catching
 a static-initialisation-order crash.
+
+**On Fabric, `SELFTEST_TASK=runSelfTest ./scripts/selftest.sh` is the one that counts.** It runs the
+remapped jar on Fabric's real loader; `runServer` runs development names from the classes directory
+and cannot see a remap or nesting fault. (The reverse also happened: a dependency that had dragged in
+the wrong Fabric API broke only the dev server.)
 
 Rules it keeps, all learned next door:
 
@@ -193,7 +226,7 @@ config value and config is not loaded while mods are still being constructed.
 | Where | What | Why |
 |---|---|---|
 | `StandardsData` (SavedData, overworld) | homes, warps, spawn, balances, name cache | **Offline access.** `/eco give` a sleeping player, `/baltop`, admin home cleanup — all questions about someone not online, and player attachments are not loaded then. |
-| `Playtime` (SavedData, overworld, `data/standards_playtime.dat` here; `standards/playtime.dat` on 26.x) | active minutes per player | **Its write rate.** Promotions add a minute per player per minute, which kept `StandardsData` permanently dirty and re-encoded every home and balance each autosave. Reached only through `StandardsData`'s playtime methods; a pre-split save's `playedMinutes` is adopted on first open (larger wins). |
+| `Playtime` (SavedData, overworld; `standards/playtime.dat` on 26.x, `data/standards_playtime.dat` before) | active minutes per player | **Its write rate.** Promotions add a minute per player per minute, which kept `StandardsData` permanently dirty and re-encoded every home and balance each autosave. Reached only through `StandardsData`'s playtime methods; a pre-split save's `playedMinutes` is adopted on first open (larger wins). |
 | `PlayerState` (attachment, `copyOnDeath`) | fly/god flags, the `/back` trail | Belongs to the player and must survive death — `copyOnDeath` is the entire point of `/back`. |
 | static maps in the owning service | teleport warmups, cooldowns, (later) tpa requests | A pending teleport or a cooldown that survives a restart is worse than losing it. |
 
@@ -282,6 +315,10 @@ pair earned it the same way vanish did: **there is no event**. Fire consuming a 
 player break, so `BreakBlockEvent` — which is player-only — never fires; `FireBlock.checkBurnOut` is
 private with no NeoForge hook patched into it; and `EntityMobGriefingEvent` needs an entity that
 spreading fire does not have. Every alternative was a worse mixin or a guess.
+
+That is the count on 1.21.11 and 26.x NeoForge. 1.21.1 and 1.20.1 have neither the locator bar nor
+`canSpreadFireAround`, so two fewer; the Fabric lines add their own under `mixin/fabric/`, standing in
+for NeoForge events Fabric does not fire.
 
 The rule that replaces "don't add a second" is the one all of them actually share: **a mixin needs a
 question vanilla already asks and no event exposes.** Anything else is a mixin because reaching for
@@ -472,14 +509,13 @@ unzip -oq ../build/moddev/artifacts/neoforge-21.11.42-sources.jar 'net/neoforged
 
 ## The second machine, and the thing it can do that Windows cannot
 
-`ssh -i ~/.ssh/vivo_ed25519 sable@192.168.7.246` — "Vivo", an 8-core/18GB Ubuntu laptop beside the
+`ssh -i ~/.ssh/vivo_ed25519 sable@192.168.4.105` — "Vivo", an 8-core/18GB Ubuntu laptop beside the
 desktop, set up by the LegendQuest session. Its own write-up is `~/dev/README.md` **on that machine**
 and is the authority; this is only what Standards needs.
 
-> **2026-09-24: Vivo's address is fixed at `192.168.7.246`** (it was `.102`, then `.105`). ⚠ Fixed by the
-> router, not the laptop: on 2026-10-09 Vivo's own Wi-Fi (`wlo1`) still took `.246` as a DHCP lease and
-> both NetworkManager profiles say `auto`. So if it ever moves, look at the router's reservation before
-> editing the laptop. `ssh -i ~/.ssh/vivo_ed25519 sable@192.168.7.246`.
+> ⚠ **The address moves.** It is the router's DHCP lease, not a setting on the laptop, and "fixed" has
+> been wrong before: `.7.102`, `.7.105`, `.7.246`, and `192.168.4.105` since 2026-12-14. If it stops
+> answering, ask the owner or the router rather than editing the laptop; the host key does not change.
 
 **The point is not spare capacity, it is that a client can be driven.** On Windows,
 `SetForegroundWindow` is refused to a background process and `PostMessage` does not reach GLFW, so
@@ -494,6 +530,7 @@ not clipping, and **the scrollbar dragged with `mousedown`/`mousemove`/`mouseup`
 been exercised anywhere.
 
 ```bash
+~/dev/std-leaks.sh <rig> …         # two clients, unattended: is a vanished player given away?
 ~/dev/xstart.sh :9                 # Xvfb, display 9 is Standards' claim
 ~/dev/std-server.sh [-Pselftest]   # gradlew runServer, port 25569
 ~/dev/std-client.sh                # gradlew runClientBuddy on :9, auto-joins
@@ -914,7 +951,7 @@ wrong half.
   10+ minutes. It is working, not hung. **Standards has exactly one AT** —
   `AbstractContainerScreen.leftPos`, so a panel can slide the inventory across the way the recipe
   book does — and it should stay at one: an AT names a vanilla member, so a release that renames it
-  breaks the build, which puts it in the same version-fragile family as the single mixin. The file
+  breaks the build, which puts it in the same version-fragile family as the mixins. The file
   itself argues the case, for whoever wants to add a second.
 
   ⚠ **Two traps, both of which look like the AT being wrong when it has not been read at all.**
@@ -940,13 +977,13 @@ gh run list -R Sablednah/release-announcer --limit 1     # then read the run's l
 ```
 
 `../Release-Announcer` posts each release to Bluesky, Mastodon, Tumblr, the SableCraft Facebook
-Page, Instagram and Threads, and opens a Ko-fi paste issue. Every key is a GitHub Actions secret
+Page, Instagram, Threads and Discord, and opens a Ko-fi paste issue. Every key is a GitHub Actions secret
 there, so it only ever runs as a workflow, never from this machine.
 
 - **Why by hand, when it has a schedule:** the schedule says every half hour and GitHub ran it every
   5 to 12 hours (measured 2026-11-22 to 25). Left alone, a release is announced the next morning.
 - ⚠ **Pass only the tag you just released.** A network already posted is skipped, so repeating the
-  same tag is harmless. A wrong or old tag is not: it announces that release, publicly, on six
+  same tag is harmless. A wrong or old tag is not: it announces that release, publicly, on seven
   networks.
 - **One run per repo.** Standards and Factions released together are two runs.
 - **`<!-- announce: custom headline -->` in the release notes replaces the headline**, on a hand run
