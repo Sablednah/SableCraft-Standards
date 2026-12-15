@@ -6,6 +6,10 @@
   "mixins": [
     "ServerPlayerVanishMixin",
     "LivingEntityVanishMixin",
+    "LivingEntityLocatorMixin",
+    "PlayerListVanishMixin",
+    "ServerGamePacketListenerVanishMixin",
+    "AbstractArrowVanishMixin",
     "ServerLevelFireMixin",
     "FireBlockMixin"
   ],
