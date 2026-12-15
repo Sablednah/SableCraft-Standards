@@ -1,7 +1,7 @@
 # Living on several Minecraft lines
 
 Standards ships on **twelve lines** — 26.3, 26.2.x, 26.1.x, 1.21.11 and 1.21.1 on NeoForge and Fabric, and 1.20.1 on Forge and Fabric — a branch per line, released together. Minecraft
-now drops roughly quarterly (26.1 in June 2026, 26.2 in August, 26.3 due around September), and a
+now drops roughly quarterly (26.1 in June 2026, 26.2 in August, 26.3 in September), and a
 server-utility mod that only exists on last quarter's version is a mod nobody can use.
 
 This was the plan for that, written before the first port rather than discovered during it, and it
@@ -202,8 +202,16 @@ substitution down.
 
 ### ⚠ The one that was not a compile error
 
-**26.1 moved every saved-data file into a namespaced folder.** `SavedDataType`'s id resolves as
-`root.resolve(namespace, path)`, so `data/standards_kits.dat` is now `data/standards/kits.dat`.
+**26.1 moved every saved-data file — and it moved them twice over.** Both halves matter, and
+knowing only the first is worse than knowing neither, because it produces a migration that looks
+like it worked.
+
+1. **The filename.** `SavedDataType`'s id became an `Identifier`, resolving as
+   `root.resolve(namespace, path)` — `data/standards_kits.dat` → `standards/kits.dat`.
+2. **The folder.** Per-dimension saved data left the world root. The overworld's store was
+   `world/data/`; it is now `world/dimensions/minecraft/overworld/data/`. `world/data/` keeps only
+   the genuinely world-global files — scoreboard, weather, wandering trader — so it still looks
+   like the right place, and still contains plausible neighbours.
 
 A world upgraded from 1.21.11 finds no file, creates an empty one, and carries on — **every home,
 warp, kit, mailbox, mute, balance, group and faction gone, with no exception and no warning.** The
@@ -212,7 +220,21 @@ first anybody would know is a player asking where their base went.
 `SaveMigration` (and `FactionSaveMigration`) run on `ServerAboutToStartEvent`, before anything reads
 saved data, and **copy rather than move**: a server that upgrades, hits something unrelated and
 rolls back must not find its data gone, and the old file is the only evidence if a copy turns out
-wrong.
+wrong. The destination is asked of `DimensionType.getStorageFolder(Level.OVERWORLD, root)` rather
+than spelled out, because that is the half that was got wrong the first time.
+
+**How the first version failed, and why it took a day to see.** It fixed the filename only, so it
+wrote a byte-perfect copy of `factions.dat` into `world/data/factions/data.dat` and logged that it
+had carried the data forward. Every check agreed: the file existed, the path matched what
+`Identifier.resolveAgainst` produces, the NBT held all 2 factions and 18 claims, and the server
+logged no error — because a *missing* saved-data file is not an error, it is a new world. The bug
+was only visible from the other end: listing what the running server had actually written, and
+noticing a second `data` folder further down the tree.
+
+**So both mods now log what came off disk on start** — `Factions: loaded 2 faction(s) holding 18
+claim(s).` A store that failed to load is an empty one, and an empty one is indistinguishable from
+a server nobody has played on yet. Any migration whose success is measured by *"did the copy
+happen"* rather than *"did the game read it"* can fail this exact way again.
 
 ### Traps this port paid for
 
@@ -265,22 +287,31 @@ Measured tonight, the whole mod's contact with `net.minecraft` is:
 | Teleporting | `Teleports` | Medium — `teleportTo`'s signature has changed before |
 | Save data + codecs | `StandardsData`, `Waypoint` | Low, but a codec change is a data-loss change, not a compile error |
 | Block state reads | `SafeLoc` | Low — three method calls |
-| **Mixins** | `ServerPlayerVanishMixin`, `LivingEntityVanishMixin`, `ServerLevelFireMixin`, `FireBlockMixin` | **Highest in the mod.** Five `@Inject`s across four classes: two for `/vanish` (`ServerPlayer.broadcastToPlayer`, `LivingEntity.isPushable`) and three for fire in claims (`ServerLevel.canSpreadFireAround`, and `FireBlock`'s private `checkBurnOut` and `getIgniteOdds`). A mixin that stops applying is the worst failure mode here — see below. ⚠ `checkBurnOut`'s trailing `Direction face` is a **NeoForge patch**: vanilla's own jar has five parameters, the patched one six. Read the patched sources, never the vanilla jar. |
+| **Mixins** | everything in `mixin/` | **Highest in the mod.** Six for `/vanish`, listed below, and two for fire in claims (`ServerLevel.canSpreadFireAround`, and `FireBlock`'s private `checkBurnOut` and `getIgniteOdds`). A mixin that stops applying is the worst failure mode here — see below. ⚠ `checkBurnOut`'s trailing `Direction face` is a **NeoForge patch**: vanilla's own jar has five parameters, the patched one six. Read the patched sources, never the vanilla jar. |
 
 So the honest expectation is **a handful of call sites per drop**, not a port.
 
 ### The mixins deserve their own paragraph
 
-Standards has four. Two belong to `/vanish`, because hiding a player from *some* observers is
-inherently invasive and vanilla exposes no events for it:
+Eight on 1.21.11 and 26.x, six on 1.21.1 and 1.20.1, plus the Fabric-only ones described further down.
+Six belong to `/vanish`, because hiding a player from *some* observers is inherently invasive and
+vanilla exposes no events for it:
 
 | Mixin | Injects | Stops |
 |---|---|---|
 | `ServerPlayerVanishMixin` | `ServerPlayer.broadcastToPlayer` | being seen — vanilla's tracker unpairs, so glow and outlines cannot leak either |
 | `LivingEntityVanishMixin` | `LivingEntity.isPushable` | being shoved, which otherwise locates hidden staff by touch |
+| `LivingEntityLocatorMixin` | `LivingEntity.makeWaypointConnectionWith` | the locator bar's dot (1.21.6+, so not on 1.21.1 or 1.20.1) |
+| `PlayerListVanishMixin` | `PlayerList.placeNewPlayer` | "joined the game" |
+| `ServerGamePacketListenerVanishMixin` | `removePlayerFromWorld` (`onDisconnect` on 1.20.1) | "left the game" |
+| `AbstractArrowVanishMixin` | `AbstractArrow.playerTouch` | collecting arrows and tridents that were shot |
 
-Both were driven by real testing: the first from the feature's design, the second after someone
-walked into a vanished player and felt them push back. Damage is handled without a mixin, through
+The two message mixins wrap the call with MixinExtras so other join-message mods can share it.
+**Forge 1.20.1 ships no MixinExtras**, so there they are `@Redirect` with `require = 0`: a mod that
+already owns the call wins, and the player is announced, rather than the server refusing to start.
+
+The first came from the feature's design; every one since was found by somebody playing, the second
+by walking into a vanished player and feeling them push back. Damage is handled without a mixin, through
 `LivingIncomingDamageEvent`.
 
 The alternatives were considered and are worse. Packet-based hiding leaves the entity tracked, so
@@ -307,8 +338,8 @@ wrong about the mechanism is more expensive than merging branches later.
 
 For Standards:
 
-1. **`master` targets the newest supported line.** A branch per older line
-   (`mc1.21.11`, `mc26.1`, …).
+1. **A branch per line.** `main` is 1.21.11, where most features are written; the rest are named for
+   their Minecraft version, with `-fabric` for the Fabric ones (`CLAUDE.md` has the list).
 2. **Bump `gradle.properties` and nothing else** to retarget. `minecraft_version`,
    `minecraft_version_range`, `neo_version`, and the JDK if the line moved.
 3. **The jar carries its Minecraft version** — `standards-1.0.0+mc1.21.11.jar`. Already set up in
@@ -336,14 +367,11 @@ equivalent silent failures:
 - a permission node that resolves to false for everyone, making the mod look "broken" with no
   error anywhere.
 
-Every one of those is already asserted by `SelfTest`. What is missing is running it on more than
-one version and comparing.
+Every one of those is already asserted by `SelfTest`, and every line is self-tested before a release.
 
-**Concretely, when the second line appears:**
-
-- `scripts/selftest.sh` — pick the right JDK from `minecraft_version`, run
+- **Built:** `scripts/selftest.sh` — pick the right JDK from `minecraft_version`, run
   `./gradlew runServer -Pselftest`, grep for the PASSED/FAILED block, exit non-zero on failure.
-- A GitHub Actions matrix over the version branches. Warm, CityWorld measured 4–5 minutes per
+- **Not built:** a GitHub Actions matrix over the version branches. Warm, CityWorld measured 4–5 minutes per
   version in parallel; cold it has to let NeoForm decompile Minecraft, which is 10–15 minutes — so
   **key the cache on the NeoForge version**.
 - Assert **presence, not exact counts**. CityWorld found its own counts wobble by one or two
@@ -419,9 +447,9 @@ plus an immediate forced render — which is what vanilla uses where a frame *mu
 something blocking. Prefer `gui.setScreen` for an ordinary "open this screen"; reach for
 `setScreenAndShow` only when you need the frame now.
 
-⚠ **Standards and Factions currently use `setScreenAndShow` on 26.2 and neither has ever been
-rendered** — the 26.x branches are compile-verified only. Check this the first time a 26.2 client
-actually opens the chat box from the faction pane's create button.
+Standards and Factions use `setScreenAndShow` from 26.2 on. Both have shipped that way and the screens
+open; what the extra forced frame costs has never been measured, so `gui.setScreen` is still the
+better choice for anything new.
 
 ## Traps already known about, so they cost nothing twice
 
@@ -560,5 +588,5 @@ shape exactly — the body was right, the list beside it reported its own stale 
   `META-INF/neoforge.mods.toml` or `META-INF/mods.toml`), strips `-fabric` from the filename's
   version before asking CurseForge for it, and adds Fabric API and Forge Config API Port as required
   dependencies on the Fabric files.
-- **Compare PASSED, never totals** — still true and now more so: 637 to 648 checks across the eight
-  lines, and every difference is a line-specific check.
+- **Compare PASSED, never totals** — still true and now more so: 649 to 653 checks across the twelve
+  lines in 1.13.4, and every difference is a line-specific check.
