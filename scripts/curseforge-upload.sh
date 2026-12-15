@@ -103,7 +103,10 @@ if not loader:
 
 # CurseForge slugs for the Fabric mod ids we may depend on. Only ids listed here become relations;
 # fabricloader, minecraft and java are not CurseForge projects.
-FABRIC_SLUGS = {"fabric-api": "fabric-api", "forgeconfigapiport": "forge-config-api-port-fabric"}
+# ⚠ A slug is the project's CURRENT one, read from its URL on curseforge.com. An old slug that the
+# website still redirects is refused here ("Invalid slug in project relations", error 1018), and it
+# fails the whole file: 1.13.3's two Fabric uploads were rejected for "forge-config-api-port-fabric".
+FABRIC_SLUGS = {"fabric-api": "fabric-api", "forgeconfigapiport": "forge-config-api-port"}
 deps = sorted(FABRIC_SLUGS[m] for m in (fabric_meta or {}).get("depends", {}) if m in FABRIC_SLUGS)
 # CurseForge rejects an upload naming no environment ("You must select at least one version from
 # the environment group"). Both, because the mod is server-side but a single-player world is a
