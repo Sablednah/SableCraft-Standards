@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.13.4 — 2026-12-15
+
+### Added
+
+- **Fabric on four more Minecraft versions: 26.3, 26.2, 26.1 and 1.20.1.** Every version Standards
+  supports now has a Fabric jar. As before, Fabric needs Fabric API and Forge Config API Port
+  installed beside it.
+
+### Fixed
+
+Four ways a vanished player could still be noticed:
+
+- **The locator bar pointed at them.** Since Minecraft 1.21.6 there is a dot above your hotbar for
+  every other player, and vanishing did not remove it, so anyone could follow a vanished player
+  across the map. (1.21.11 and every 26.x version; 1.21.1 and 1.20.1 have no locator bar.)
+- **"Joined the game" and "left the game" were announced** when a vanished player logged in or out.
+  Now only people who can see them are told. The server log still records it.
+- **AFK messages named them.** "Steve is back" went to everyone, and walking into somebody invisible
+  could set it off. These too now reach only people who can see them.
+- **They picked up arrows and tridents that had been shot**, though dropped ones were left alone.
+  Both now stay where they landed, unless `vanishPickup` is on.
+
 ## 1.13.3 — 2026-12-15
 
 ### Added
