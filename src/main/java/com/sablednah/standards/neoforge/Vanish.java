@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.sablednah.standards.core.VanishGate;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.server.MinecraftServer;
@@ -31,6 +32,9 @@ import net.minecraft.server.level.ServerPlayer;
  * <tr><td>incoming damage</td><td>anything else the world does in reaction</td></tr>
  * <tr><td>being pushed</td><td></td></tr>
  * <tr><td>being messaged by those who cannot see you</td><td></td></tr>
+ * <tr><td>the locator bar (1.21.6+)</td><td></td></tr>
+ * <tr><td>join, leave and AFK messages</td><td></td></tr>
+ * <tr><td>picking up items, arrows and tridents</td><td></td></tr>
  * </table>
  *
  * <p>Two reasons. It is more fun — a chest opening by itself is the point of being a ghost. And it
@@ -65,6 +69,47 @@ public final class Vanish {
             ServerPlayer viewer = server.getPlayerList().getPlayer(viewerId);
             return viewer == null || canSee(viewer);
         });
+        VanishGate.setQuietAnnouncer((player, message) ->
+                announceQuietly((ServerPlayer) player, (Component) message));
+        VanishGate.setLeavesPickups(player ->
+                !com.sablednah.standards.StandardsConfig.VANISH_PICKUP.get());
+    }
+
+    /**
+     * A vanished player's "joined the game" and "left the game", told only to those who can see
+     * them. Everyone else learning that somebody invisible just arrived is vanish undone by a line
+     * of chat. The server log still gets it: an owner reading back must see who was on.
+     *
+     * <p>The saved flag is asked as well as the live hold. Vanilla announces a join before any
+     * login event, so {@link #onLogin} has not restored the hold yet; and on some loaders the
+     * logout event has already dropped it by the time the leave is announced.</p>
+     *
+     * @return true if handled, so vanilla's broadcast must not run
+     */
+    static boolean announceQuietly(ServerPlayer player, Component message) {
+        if (!isVanished(player) && !StandardsAttachments.of(player).vanished()) {
+            return false;
+        }
+        MinecraftServer server = player.level().getServer();
+        if (server == null) return false;
+        server.sendSystemMessage(message);
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+            if (viewer == player || canSee(viewer)) {
+                viewer.sendSystemMessage(message);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Have vanilla decide again who gets a locator bar dot for this player.
+     *
+     * <p>The answer itself is {@code LivingEntityLocatorMixin}'s. This is the prompt: a dot already
+     * on somebody's bar is only reconsidered when its connection "breaks", which is a matter of
+     * distance and never of vanishing. Call it after {@link #TOLD} and the hold are up to date.</p>
+     */
+    private static void refreshLocator(ServerPlayer player) {
+        player.level().getWaypointManager().remakeConnections(player);
     }
 
     /**
@@ -275,6 +320,7 @@ public final class Vanish {
             }
             unlist(viewer, player);
         }
+        refreshLocator(player);
     }
 
     /** Take every vanished player out of one viewer's world and tab list. */
@@ -282,6 +328,7 @@ public final class Vanish {
         for (ServerPlayer other : viewer.level().getServer().getPlayerList().getPlayers()) {
             if (other != viewer && VanishGate.isVanished(other.getUUID())) {
                 unlist(viewer, other);
+                refreshLocator(other);
             }
         }
     }
@@ -296,6 +343,7 @@ public final class Vanish {
             if (other != viewer && VanishGate.isVanished(other.getUUID())) {
                 viewer.connection.send(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
                         .createPlayerInitializing(List.of(other)));
+                refreshLocator(other);
             }
         }
     }
@@ -315,6 +363,7 @@ public final class Vanish {
             viewer.connection.send(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
                     .createPlayerInitializing(List.of(player)));
         }
+        refreshLocator(player);
     }
 
     private Vanish() {}
