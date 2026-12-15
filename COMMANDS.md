@@ -69,7 +69,7 @@ mod: `/fly Steve on` from a LegendQuest skill must not be a coin flip.
 | `/ice` `/freeze` | ✓ | ✗ | Cool a player down | **NO** | *Answered: dropped.* |
 | `/burn` | ✓ | ✗ | Set a player on fire | **NO** | *Answered: dropped.* Make it a LegendQuest skill. |
 | `/kill` `/suicide` | ✓ | ✗ | Kill | NO | Vanilla `/kill` is fine. |
-| `/vanish` `/v` | ✓ | ✗ | Hide from other players | **DONE** | *Built.* A switch (so `on`/`off`/`toggle` and `/vanish @a off` come free) plus `PlayerSwitches.setVanished(...)` for the storyteller mod. Hides via the mod's **one mixin** on vanilla's own visibility check, so the entity tracker unpairs and re-pairs correctly; also removes from the tab list and stops mobs targeting them. |
+| `/vanish` `/v` | ✓ | ✗ | Hide from other players | **DONE** | *Built.* A switch (so `on`/`off`/`toggle` and `/vanish @a off` come free) plus `PlayerSwitches.setVanished(...)` for the storyteller mod. Hides via a mixin on vanilla's own visibility check, so the entity tracker unpairs and re-pairs correctly; also removes from the tab list and stops mobs targeting them. |
 | `/afk` `/lurk` | ✓ | ✗ | Mark yourself away | **DONE** | *Answered: build it, with a **configurable auto-AFK** timer, and alias `/lurk`.* Auto-detection is what makes it worth having — a manual-only marker is one nobody sets. |
 | `/smite` | ✓ | ✗ | Lightning on a target | **DONE** | *Answered: the one joke command that survived.* Op-gated; bare `/smite` strikes wherever you are looking, so it works as theatre and not only as punishment. |
 | `/gamemode` `/gm` `/gmc` `/gms` | ✓ | ✗ | Change game mode | **NO** | *Answered: no aliases either.* Vanilla `/gamemode` is enough. |

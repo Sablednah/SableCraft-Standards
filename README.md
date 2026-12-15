@@ -28,8 +28,8 @@ Releases carry every line's jar, each naming its Minecraft version and, on Fabri
 [`CROSS-VERSION.md`](CROSS-VERSION.md) for why, and for what actually moved between them.
 
 > **Status: shipping.** 1.13.4, released on all twelve lines, under a self-test of **over 600 checks**
-> that runs on every server start, plus a hand walkthrough with two clients. The command set is broad and the five APIs are built and driven
-> by two sibling mods; a handful of commands are still open in [`COMMANDS.md`](COMMANDS.md), which
+> run on every one of them, plus a hand walkthrough with two clients. The command set is broad, and the
+> APIs are built and driven by sibling mods; a handful of commands are still open in [`COMMANDS.md`](COMMANDS.md), which
 > is the live decision list rather than a roadmap for something unbuilt.
 
 ---
@@ -279,7 +279,8 @@ whenever one misbehaves.
 
 ## For other mods
 
-Standards is built to be a meeting point rather than a silo. Six seams, all soft dependencies, and every one of them now has a real consumer:
+Standards is built to be a meeting point rather than a silo. Every seam is a soft dependency, and every
+one of them has a real consumer:
 
 | API | For | Doc |
 |---|---|---|
@@ -290,7 +291,11 @@ Standards is built to be a meeting point rather than a silo. Six seams, all soft
 | `api.combat.Combat` | combat tagging, so nothing lets a player walk out of a fight — and resolving who was really behind a hit, through arrows and pets | [`COMBAT-API.md`](COMBAT-API.md) |
 | `api.vanish.Vanish` | whether a player is hidden — and, since 1.6.0, **putting** them there under a named hold, so a storyteller mod can possess a body without revealing somebody who had vanished themselves | [`VANISH-API.md`](VANISH-API.md) |
 
-The last one exists because a LegendQuest skill granting flight should not have to build a command
+| `api.reputation.Reputation` | what named groups think of a player: quest rewards, story gates — driven by Chronicler | [`REPUTATION-API.md`](REPUTATION-API.md) |
+| `api.places.Places` | warps and `/spawn`, read-only, for drawing on a map — driven by SableCraft Diorama | [`PLACES-API.md`](PLACES-API.md) |
+| `api.actions.Actions` | buttons beside the inventory, and panels that slide out from it | [`PANELS-API.md`](PANELS-API.md) |
+
+`PlayerSwitches` exists because a LegendQuest skill granting flight should not have to build a command
 string and hope: the skill is already the authority, so it calls in directly and skips the
 permission check that gates the typed command.
 
@@ -304,13 +309,17 @@ permission check that gates the typed command.
 
 ## Building from source
 
-Needs a JDK 21.
+Needs the JDK in the table at the top: 17, 21 or 25. Check out the branch for the line you want.
 
 ```bash
 ./gradlew build                   # -> build/libs/standards-<version>+mc<mcver>.jar
-./gradlew runServer               # dev server on port 25569
-./gradlew runServer -Pselftest    # the same, with the built-in smoke test
+./gradlew runServer               # dev server, on the port in gradle.properties
+./gradlew runServer -Pselftest    # the same, with the built-in self-test
+./gradlew runSelfTest             # Fabric: the self-test against the shipped jar
 ```
+
+`main`, `mc26.1`, `mc26.2` and `mc26.3` also build Factions ReForged, and expect it checked out beside
+this repo as `../Factions-ReForged`, on the matching branch.
 
 ---
 
