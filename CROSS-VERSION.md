@@ -1,6 +1,6 @@
 # Living on several Minecraft lines
 
-Standards ships on **1.21.11, 26.1.x and 26.2.x** — a branch per line, released together. Minecraft
+Standards ships on **eight lines** — 26.1.x, 26.2.x and 26.3 on NeoForge, 1.21.11 and 1.21.1 on both NeoForge and Fabric, and 1.20.1 on Forge — a branch per line, released together. Minecraft
 now drops roughly quarterly (26.1 in June 2026, 26.2 in August, 26.3 due around September), and a
 server-utility mod that only exists on last quarter's version is a mod nobody can use.
 
@@ -456,3 +456,89 @@ actually opens the chat box from the faction pane's create button.
   Worth knowing because **a partly-visible release looks exactly like a partial rejection**, and the
   rejection case above is the one that needs acting on. Do not re-upload to "fix" it: that is the
   duplicate path, which really does fail. Check the authors page, see `Under review`, and wait.
+
+## 1.21.1, 1.20.1 and Fabric — the older lines, 2026-12-14
+
+Asked for to match CityWorld's set, which had already done Forge and started Fabric — its
+`../CityWorld-ReForged/` Fabric branches are where the toolchain versions came from. Four new
+branches, each self-tested green and released together in **1.13.3**:
+
+| Branch | Minecraft | Loader | Build | Java |
+|---|---|---|---|---|
+| `mc1.21.1` | 1.21.1 | NeoForge 21.1.251 | ModDevGradle 2.0.141 | 21 |
+| `mc1.20.1` | 1.20.1 | **Forge** 47.4.23 | ModDevGradle **legacyforge** 2.0.147 | **17** |
+| `mc1.21.11-fabric` | 1.21.11 | Fabric Loader 0.20.1 | Loom 1.17 | 21 |
+| `mc1.21.1-fabric` | 1.21.1 | Fabric Loader 0.20.1 | Loom 1.17 | 21 |
+
+Factions is **not** on any of them — `settings.gradle` comments out the include, and `deploy.sh`
+reads that to leave it out.
+
+### Going backwards costs more than going forwards
+
+Every earlier port added a few changed signatures. Going back removes API that the code took for
+granted, so the fixes are shims rather than renames:
+
+- **`ServerLevel.canSpreadFireAround` arrived in 1.21.2.** On 1.21.1 and 1.20.1 there is nothing for
+  `ServerLevelFireMixin` to inject into, so the file is gone and `FireBlockMixin` holds the gate
+  itself (its javadoc says where).
+- **`SavedDataType` does not exist before 1.21.5.** `neoforge/compat/SavedDataType` is a small
+  stand-in with the same shape, so `StandardsData`, `Playtime` and `PermissionStore` read the same
+  on every line. It writes the same bytes, so a 1.21.1 world taken up to 1.21.11 keeps its homes.
+- **1.20.1 is Forge, not NeoForge**, so the permission handler is chosen in `forge-server.toml`.
+  Every player-facing string that names the file was changed on that branch; the key is the same
+  `permissionHandler`.
+- ⚠ **1.20.1's dev server sits silent for ten minutes after "Launching target" on WSL** — not
+  hung: the crash-report preload probes the graphics card with `lshw`, which crawls Hyper-V's
+  virtual PCI bus. `scripts/wsl-stubs/lshw` is a no-op put first on `PATH` for dev runs only.
+
+### Fabric: the mixins stand in for NeoForge's events
+
+Fabric API has no event at most of the points Standards listens to, so the Fabric lines carry six
+more server mixins (`mixin/fabric/`) and one or two client ones. That does **not** loosen decision
+9's rule — *a mixin needs a question vanilla already asks and no event exposes* — it is the same
+rule meeting a loader that exposes fewer events. Each one hands off to `platform/FabricHooks`, which
+imports nothing, for the same class-loading reason as `VanishGate`; the NeoForge event each slot
+replaces is named beside it.
+
+- ⚠ **Mobs have two targeting paths, and NeoForge's one event covers both.** `Mob.setTarget` is the
+  old goal-based path; brain mobs (piglins, hoglins, wardens, …) choose through the
+  `StartAttacking` behaviour instead. `MobTargetMixin` alone left piglins hunting vanished players.
+  `StartAttackingMixin` wraps the `canAttack` call inside a lambda whose name is the
+  **intermediary** `method_47123` — Loom keeps intermediary lambda names even in the Mojang-mapped
+  dev jar. Re-check it with `javap -p` on any new Minecraft version. The self-test drives a real
+  piglin's behaviour now, and fails exactly that check with the mixin removed.
+- **Config:** Forge Config API Port runs NeoForge's `ModConfigSpec` unchanged, so the config file is
+  the same on every loader. It is a required dependency, as is Fabric API.
+- **Permissions:** lucko's fabric-permissions-api is nested in the jar. Fabric has no
+  handler selector, so the built-in handler is switched on by `permissions.enabled` in our own
+  config — Fabric-only, and the comment beside it explains why that is not the arbitration layer
+  decision 13 refuses.
+- **The "landed hit" timing is not a port bug.** Fabric's `ALLOW_DAMAGE` fires before shields and
+  i-frames, which looked early — but NeoForge's `LivingIncomingDamageEvent` at LOWEST is the same
+  point. Checked, left alone.
+- **`./gradlew runSelfTest`** runs the self-test against the *production* (remapped) jar. That is
+  the one that counts on Fabric: a mixin target that only exists under dev names passes `runServer`
+  and fails in a real instance.
+
+### Found by two players on the Fabric line, present on every line
+
+The first two-player run on Fabric (Vivo, a vanilla client and a TestBuddy) found that **the Tab
+list was told about vanish once, at the moment of vanishing**: a player who joined later saw the
+vanished name in Tab, and a permission change never re-synced it. Nothing about Fabric — it was in
+every released line, and the body was always hidden correctly, which is why nobody noticed. Fixed in
+1.13.3 on all eight with `Vanish.TOLD`, a per-viewer record of what each client was last told,
+re-checked on the half-second poll that already watches capabilities. It is the sixth bug family's
+shape exactly — the body was right, the list beside it reported its own stale state.
+
+### Releasing more than one loader
+
+- **`deploy.sh` matches the loader as well as the version.** 1.21.1 has a NeoForge and a Fabric jar,
+  and the old `*+mc1.21.1.jar` glob would have put the NeoForge one in the Fabric instance. It reads
+  the instance's loader from `minecraftinstance.json` and refuses a jar whose own metadata
+  disagrees.
+- **The CurseForge upload reads the loader from inside the jar** (`fabric.mod.json`,
+  `META-INF/neoforge.mods.toml` or `META-INF/mods.toml`), strips `-fabric` from the filename's
+  version before asking CurseForge for it, and adds Fabric API and Forge Config API Port as required
+  dependencies on the Fabric files.
+- **Compare PASSED, never totals** — still true and now more so: 637 to 648 checks across the eight
+  lines, and every difference is a line-specific check.
