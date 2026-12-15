@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 # Build Standards AND Factions ReForged and copy both into every CurseForge test instance that
-# already carries them, matching each instance to the jar built for its Minecraft version.
+# already carries them, matching each instance to the jar built for its Minecraft version AND its
+# loader.
+#
+# ⚠ The loader is half the match. 1.21.1 exists on NeoForge (standards-X+mc1.21.1.jar) and on
+# Fabric (standards-X+mc1.21.1-fabric.jar), and 1.20.1 is Forge, so "the jar for 1.21.1" is not
+# one jar. Matching on the version alone put a NeoForge jar into a Fabric instance, which fails at
+# launch with a loader error that names neither mistake. The instance's loader comes from its
+# minecraftinstance.json, and the jar is checked for that loader's metadata before it is copied.
 #
 # Both mods, because Factions hard-depends on Standards: deploying one without the other gives a
 # NeoForge "missing dependency" screen rather than a test, and a NEW Standards beside an OLD
@@ -19,17 +26,43 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 INSTANCES_DIR="${INSTANCES_DIR:-/mnt/d/minecraft/Instances}"
 WITH_FACTIONS="${WITH_FACTIONS:-1}"
 
-# No system Java. Borrow the portable JDK from the first mod in the series. Honour a JAVA_HOME the
-# caller has already set — on newer Minecraft lines this needs to be a JDK 25.
+# No system Java. The JDK tracks the branch's Minecraft line, the same table as scripts/selftest.sh:
+# 1.20.x builds on 17, 1.21.x on 21, 26.x on 25. Honour a JAVA_HOME the caller has already set.
 if [ -z "${JAVA_HOME:-}" ]; then
-    if   [ -d "$ROOT/tools/jdk21" ];                  then export JAVA_HOME="$ROOT/tools/jdk21"
-    elif [ -d "$ROOT/../MobHealth-Forge/tools/jdk21" ]; then export JAVA_HOME="$ROOT/../MobHealth-Forge/tools/jdk21"
-    else echo "!! No portable JDK found (tools/jdk21 here or in ../MobHealth-Forge)." >&2; exit 1
-    fi
+    case "$(sed -n 's/^minecraft_version=\(.*\)$/\1/p' "$ROOT/gradle.properties")" in
+        1.20.*) want=jdk17 ;;
+        1.*)    want=jdk21 ;;
+        *)      want=jdk25 ;;
+    esac
+    # ../../ as well: a branch checked out in SableCraft-Standards-worktrees/<line> sits one level
+    # deeper than the main checkout.
+    for candidate in "$ROOT/tools/$want" "$ROOT/../MobHealth-Forge/tools/$want" \
+                     "$ROOT/../CityWorld-ReForged/tools/$want" \
+                     "$ROOT/../../MobHealth-Forge/tools/$want" \
+                     "$ROOT/../../CityWorld-ReForged/tools/$want"; do
+        if [ -d "$candidate" ]; then export JAVA_HOME="$candidate"; break; fi
+    done
+    [ -n "${JAVA_HOME:-}" ] || { echo "!! No portable $want found. Set JAVA_HOME." >&2; exit 1; }
 fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
+# Factions is built only on the lines it ships on; the others leave it out of settings.gradle.
+grep -q "^include('factions')" "$ROOT/settings.gradle" || WITH_FACTIONS=0
+
 # --- which instances -------------------------------------------------------------------------
+
+# The instance's loader, from the same file: baseModLoader.name is "neoforge-21.1.268",
+# "fabric-0.20.1-1.21.1" or "forge-47.4.10".
+loader_of() {
+    python3 - "$1/minecraftinstance.json" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    print(((d.get('baseModLoader') or {}).get('name') or '').split('-')[0].lower())
+except Exception:
+    pass
+PY
+}
 
 # An instance names its own Minecraft version in minecraftinstance.json, so the mapping is read
 # rather than hardcoded — there are four of these now and a hand-kept list would rot.
@@ -84,9 +117,22 @@ locked() {
     return 0
 }
 
-# Find the jar built for one Minecraft version. Filenames carry it: standards-1.8.0+mc26.2.jar.
+# Find the jar built for one Minecraft version on one loader. Filenames carry both:
+# standards-1.8.0+mc26.2.jar on NeoForge (and Forge, for 1.20.1), standards-1.13.3+mc1.21.1-fabric.jar
+# on Fabric.
 jar_for() {
-    ls -t "$1"/*"+mc$2.jar" 2>/dev/null | grep -v -- '-sources' | head -1 || true
+    local suffix=""
+    [ "$3" = "fabric" ] && suffix="-fabric"
+    ls -t "$1"/*"+mc$2$suffix.jar" 2>/dev/null | grep -v -- '-sources' | head -1 || true
+}
+
+# Which loader a jar was built for, read from the metadata inside it rather than its name.
+jar_loader() {
+    local list; list="$(unzip -Z1 "$1" 2>/dev/null)"
+    if   grep -qx 'fabric.mod.json' <<<"$list";               then echo fabric
+    elif grep -qx 'META-INF/neoforge.mods.toml' <<<"$list";   then echo neoforge
+    elif grep -qx 'META-INF/mods.toml' <<<"$list";            then echo forge
+    fi
 }
 
 stamp_of() {
@@ -133,17 +179,26 @@ for inst in "${targets[@]}"; do
 
     mc="$(mc_version_of "$inst")"
     [ -n "$mc" ] || { echo ">> $label: cannot read its Minecraft version, skipped"; continue; }
+    loader="$(loader_of "$inst")"
+    [ -n "$loader" ] || { echo ">> $label (mc $mc): cannot read its loader, skipped"; continue; }
 
-    sjar="$(jar_for "$ROOT/build/libs" "$mc")"
+    sjar="$(jar_for "$ROOT/build/libs" "$mc" "$loader")"
     if [ -z "$sjar" ]; then
-        echo ">> $label (mc $mc): no standards jar built for this line — build its branch first, skipped"
+        echo ">> $label (mc $mc, $loader): no standards jar built for this line — build its branch first, skipped"
+        continue
+    fi
+    built_for="$(jar_loader "$sjar")"
+    if [ "$built_for" != "$loader" ]; then
+        echo ">> $label (mc $mc, $loader): $(basename "$sjar") is a ${built_for:-unknown} jar — NOT copied" >&2
+        fails=$((fails + 1))
         continue
     fi
 
-    echo ">> $label (mc $mc)"
+    echo ">> $label (mc $mc, $loader)"
     install_one "$sjar" "$mods" standards || fails=$((fails + 1))
 
-    if [ "$WITH_FACTIONS" = "1" ]; then
+    # Factions is NeoForge-only; a Forge or Fabric instance never gets one.
+    if [ "$WITH_FACTIONS" = "1" ] && [ "$loader" = "neoforge" ]; then
         fjar="$(jar_for "$ROOT/../Factions-ReForged/build/libs" "$mc")"
         if [ -z "$fjar" ]; then
             echo "   .. no factions jar for mc $mc, skipped"
