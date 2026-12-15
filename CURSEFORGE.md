@@ -203,7 +203,7 @@ dedicated permissions mod is a better tool and switching to one costs a single c
 
 ## For other mods
 
-Seven seams, all soft dependencies — add a `compileOnly` and Standards can be absent at runtime:
+All soft dependencies — add a `compileOnly` and Standards can be absent at runtime:
 
 | API | For |
 |---|---|
@@ -214,6 +214,8 @@ Seven seams, all soft dependencies — add a `compileOnly` and Standards can be 
 | `api.combat` | combat tagging, resolving who was really behind a hit, and whether one player may harm another at all |
 | `api.vanish` | whether a player is hidden — and putting them there under a named hold, so a storyteller mod possessing a body cannot reveal somebody who had vanished themselves first |
 | `api.reputation` | what named groups think of a player — quest rewards, story gates, and anything else that wants an opinion rather than a permission |
+| `api.places` | warps and `/spawn`, read-only, for a map to draw. Homes are left out on purpose |
+| `api.actions` | buttons beside the inventory, and panels that slide out from it |
 
 The switches API exists because a skill granting flight should not have to build a command string
 and hope: the skill is already the authority, so it calls in directly and skips the permission check
