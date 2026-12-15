@@ -161,7 +161,9 @@ Asked by StoryTeller before it claimed any of it, which is the right question an
 | hidden from other players | **yes** — `ServerPlayerVanishMixin` on `broadcastToPlayer` |
 | off their Tab list | **yes** — and since 1.13.3 also for players who join later, and within half a second of a permission change (`Vanish.TOLD`) |
 | not pushable | **yes** — `LivingEntityVanishMixin` on `isPushable` |
-| does not hoover up items | **yes**, unless `vanishPickup` |
+| off the locator bar (1.21.6+) | **yes, since 1.13.4** — `LivingEntityLocatorMixin`; before that the dot followed them anywhere |
+| not announced joining, leaving or going AFK | **yes, since 1.13.4** — told only to those who can see them; the server log keeps it |
+| does not hoover up items | **yes**, unless `vanishPickup` — and since 1.13.4 that includes arrows and tridents that were shot, which are not items and fire no pickup event |
 | **not targeted by mobs** | **yes, since 2026-09-07** — it was *not* covered before the question |
 | existing hunters lose you | **yes** — targets pointing at you are cleared as you vanish |
 | still solid against blocks | **yes** — vanish never touches collision with the world |
