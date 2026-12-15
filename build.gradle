@@ -1,4 +1,4 @@
-// SableCraft Standards on FABRIC (26.2). Minecraft 26.x ships unobfuscated, so this is Loom's
+// SableCraft Standards on FABRIC (26.3). Minecraft 26.x ships unobfuscated, so this is Loom's
 // no-remap plugin (net.fabricmc.fabric-loom): no mappings, mods on the plain configurations, and the
 // jar that is built is the jar that ships. The source names are the NeoForge lines' own; what
 // differs is the loader layer (events, config, permissions, attachments, networking).

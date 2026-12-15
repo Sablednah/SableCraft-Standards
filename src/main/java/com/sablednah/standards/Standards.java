@@ -62,6 +62,8 @@ public class Standards implements ModInitializer {
             com.sablednah.standards.neoforge.StandardsEvents.installChatGates();
             installCombat();
         });
+        // COMMON here even on 26.3, where NeoForge's FML renamed the types (LOCAL): Forge Config API
+        // Port 26.3 still carries COMMON, and it names the file standards-common.toml as before.
         ConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.COMMON, StandardsConfig.SPEC);
 
         StandardsAttachments.register();
