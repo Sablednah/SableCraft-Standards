@@ -1,13 +1,16 @@
 package com.sablednah.standards.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.sablednah.standards.core.FireGate;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -17,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * The other half of "claimed land does not burn": fire reaching <b>in</b> from outside.
  *
- * <h2>Why {@link ServerLevelFireMixin} was not enough</h2>
+ * <h2>Why {@code ServerLevelFireMixin} was not enough</h2>
  *
  * <p>Found by playing it, which is the only way it could have been. {@code canSpreadFireAround} is
  * asked about the <b>burning block's own position</b>, so a fire standing in wilderness passes the
@@ -79,5 +82,26 @@ public abstract class FireBlockMixin {
         if (FireGate.blocked(level, pos.getX(), pos.getY(), pos.getZ())) {
             cir.setReturnValue(0);
         }
+    }
+
+    /**
+     * <b>1.21.1 only: the gate {@code ServerLevelFireMixin} holds on every other line.</b>
+     *
+     * <p>{@code ServerLevel.canSpreadFireAround} arrived in 1.21.2. Before it, {@code FireBlock.tick}
+     * asks the {@code doFireTick} gamerule directly, in the same place and around the same body: the
+     * spread loop and all six {@code checkBurnOut} calls. So answering that read with {@code false}
+     * inside a claim is the same gate at the same position, and fire in a claim still never burns
+     * out (the fireplace the owner wanted stays lit).</p>
+     *
+     * <p>Not a {@code @Redirect}: another mod redirecting the same read would make one of the two
+     * fail to apply. {@code @ModifyExpressionValue} chains. It is the method's only
+     * {@code getBoolean}, so the target is unambiguous, and {@code defaultRequire: 1} makes it
+     * fail loudly if a later 1.21.1 build moves it.</p>
+     */
+    @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z"))
+    private boolean standards$noFireTickInClaims(boolean doFireTick, BlockState state, ServerLevel level,
+            BlockPos pos, RandomSource random) {
+        return doFireTick && !FireGate.blocked(level, pos.getX(), pos.getY(), pos.getZ());
     }
 }

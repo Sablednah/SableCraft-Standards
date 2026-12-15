@@ -50,7 +50,7 @@ public record Waypoint(ResourceKey<Level> dimension, double x, double y, double 
 
     /** For chat: "world 128, 64, -512". */
     public String describe() {
-        return dimension.identifier().getPath()
+        return dimension.location().getPath()
                 + " " + Math.round(x) + ", " + Math.round(y) + ", " + Math.round(z);
     }
 }

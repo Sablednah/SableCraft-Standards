@@ -6,7 +6,6 @@
   "mixins": [
     "ServerPlayerVanishMixin",
     "LivingEntityVanishMixin",
-    "ServerLevelFireMixin",
     "FireBlockMixin"
   ],
   "injectors": {

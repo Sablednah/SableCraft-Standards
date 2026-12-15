@@ -9,7 +9,7 @@ import com.mojang.serialization.Codec;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import com.sablednah.standards.neoforge.compat.SavedDataType;
 
 /**
  * Minutes each player has been online and not away, in a file of its own.
@@ -32,6 +32,13 @@ public final class Playtime extends SavedData {
     public static final SavedDataType<Playtime> TYPE = new SavedDataType<>(
             "standards_playtime", Playtime::new, CODEC, null);
 
+    /** 1.21.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,
+                                               net.minecraft.core.HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
+
     private final Map<UUID, Long> minutes = new LinkedHashMap<>();
 
     private Playtime() {}
@@ -41,7 +48,7 @@ public final class Playtime extends SavedData {
     }
 
     static Playtime get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     long of(UUID player) {

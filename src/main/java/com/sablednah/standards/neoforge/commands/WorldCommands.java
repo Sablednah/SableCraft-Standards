@@ -72,7 +72,7 @@ public final class WorldCommands {
     private static int list(CommandContext<CommandSourceStack> ctx) {
         List<String> names = new ArrayList<>();
         for (ServerLevel level : ctx.getSource().getServer().getAllLevels()) {
-            names.add(level.dimension().identifier().toString());
+            names.add(level.dimension().location().toString());
         }
         names.sort(String.CASE_INSENSITIVE_ORDER);
         Feedback.reply(ctx.getSource(), Lang.fmt("msg.world.list",
@@ -99,16 +99,16 @@ public final class WorldCommands {
      * the whole point of the command.</p>
      */
     public static double landingY(double y, ServerLevel level) {
-        int floor = level.getMinY() + 1;
+        int floor = level.getMinBuildHeight() + 1;
         // -2 rather than -1: the top logical block is the ceiling itself in the Nether, and
         // arriving inside bedrock is a different bad answer to the same question.
-        int ceiling = level.getMinY() + level.dimensionType().logicalHeight() - 2;
+        int ceiling = level.getMinBuildHeight() + level.dimensionType().logicalHeight() - 2;
         return Math.max(floor, Math.min(y, ceiling));
     }
 
     /** The short readable name — {@code the_nether} rather than {@code minecraft:the_nether}. */
     private static String name(ServerLevel level) {
-        return level.dimension().identifier().getPath();
+        return level.dimension().location().getPath();
     }
 
     private WorldCommands() {}

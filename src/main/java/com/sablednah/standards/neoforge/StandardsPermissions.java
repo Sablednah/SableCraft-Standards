@@ -332,7 +332,7 @@ public final class StandardsPermissions {
                     // safe half of the guess, and the online path — which is every real use — has
                     // the player in hand.
                     case OPS -> player != null
-                            && Commands.LEVEL_GAMEMASTERS.check(player.permissions());
+                            && player.hasPermissions(Commands.LEVEL_GAMEMASTERS);
                 });
         FIXED.add(created);
         DEFAULTS.put(created.getNodeName(), fallback.name().toLowerCase(java.util.Locale.ROOT));
@@ -464,7 +464,7 @@ public final class StandardsPermissions {
     private static boolean allowedBy(CommandSourceStack source, String access) {
         return switch (access == null ? "nobody" : access.toLowerCase(java.util.Locale.ROOT)) {
             case "everyone" -> true;
-            case "ops" -> Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+            case "ops" -> source.hasPermission(Commands.LEVEL_GAMEMASTERS);
             default -> false;
         };
     }
@@ -472,7 +472,7 @@ public final class StandardsPermissions {
     public static java.util.function.Predicate<CommandSourceStack> require(PermissionNode<Boolean> node) {
         return source -> source.getEntity() instanceof ServerPlayer player
                 ? has(player, node)
-                : Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+                : source.hasPermission(Commands.LEVEL_GAMEMASTERS);
     }
 
     /**
@@ -515,7 +515,7 @@ public final class StandardsPermissions {
     private static boolean allowedBy(ServerPlayer player, Kits.Access access) {
         return switch (access) {
             case EVERYONE -> true;
-            case OPS -> Commands.LEVEL_GAMEMASTERS.check(player.permissions());
+            case OPS -> player.hasPermissions(Commands.LEVEL_GAMEMASTERS);
             case PERMISSION -> false;
         };
     }

@@ -19,7 +19,7 @@ public final class StandardsAttachments {
     public static final Supplier<AttachmentType<PlayerState>> STATE =
             ATTACHMENTS.register("state", () -> AttachmentType
                     .builder(PlayerState::new)
-                    .serialize(PlayerState.MAP_CODEC)
+                    .serialize(PlayerState.MAP_CODEC.codec())
                     // Survives death, which is what makes /back worth having.
                     .copyOnDeath()
                     .build());

@@ -14,7 +14,6 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.phys.BlockHitResult;
@@ -64,7 +63,7 @@ public final class GameMasterCommands {
         String lastName = "";
         int struck = 0;
         for (ServerPlayer target : targets) {
-            strike(target.level(), target.position(), cause);
+            strike(target.serverLevel(), target.position(), cause);
             lastName = target.getName().getString();
             struck++;
         }
@@ -85,7 +84,7 @@ public final class GameMasterCommands {
             Feedback.chat(player, Lang.get("msg.smite.nothing"));
             return 0;
         }
-        strike(player.level(), Vec3.atBottomCenterOf(((BlockHitResult) hit).getBlockPos().above()), player);
+        strike(player.serverLevel(), Vec3.atBottomCenterOf(((BlockHitResult) hit).getBlockPos().above()), player);
         Feedback.reply(ctx.getSource(), Lang.get("msg.smite.here"), true);
         return 1;
     }
@@ -95,9 +94,9 @@ public final class GameMasterCommands {
      * point, and a purely cosmetic smite would be a worse joke than the ones we dropped.
      */
     private static void strike(ServerLevel level, Vec3 at, ServerPlayer cause) {
-        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
         if (bolt == null) return;
-        bolt.snapTo(at);
+        bolt.moveTo(at);
         bolt.setCause(cause);
         level.addFreshEntity(bolt);
     }

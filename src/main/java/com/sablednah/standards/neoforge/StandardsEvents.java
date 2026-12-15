@@ -5,7 +5,7 @@ import com.sablednah.standards.StandardsConfig;
 import com.sablednah.standards.api.economy.Economy;
 import com.sablednah.standards.core.Waypoint;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import com.sablednah.standards.api.chat.Chat;
@@ -78,6 +78,9 @@ public final class StandardsEvents {
         // live every frame so a toggle lights up without the button list changing at all.
         if (++capabilityTicks % 10 == 0) {
             Capabilities.tick(event.getServer());
+            // Same cadence and the same reason: a permission can move from anywhere, and only a
+            // poll hears all of them. See Vanish.TOLD.
+            Vanish.tick(event.getServer());
         }
     }
 
@@ -288,12 +291,12 @@ public final class StandardsEvents {
     }
 
     /** Our flight grant, held as an attribute modifier so it can be removed without collateral. */
-    private static final Identifier FLIGHT_MODIFIER =
-            Identifier.fromNamespaceAndPath(Standards.MODID, "fly_command");
+    private static final ResourceLocation FLIGHT_MODIFIER =
+            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "fly_command");
 
     /** Our slice of movement speed, so /speed composes with potions and other mods' modifiers. */
-    private static final Identifier WALK_SPEED_MODIFIER =
-            Identifier.fromNamespaceAndPath(Standards.MODID, "walk_speed");
+    private static final ResourceLocation WALK_SPEED_MODIFIER =
+            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "walk_speed");
 
     /**
      * Put the player's saved switches back into effect.
@@ -451,7 +454,7 @@ public final class StandardsEvents {
             return; // the owner wants vanish to still tidy up
         }
         if (event.getPlayer() instanceof ServerPlayer player && Vanish.isVanished(player)) {
-            event.setCanPickup(net.minecraft.util.TriState.FALSE);
+            event.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
         }
     }
 

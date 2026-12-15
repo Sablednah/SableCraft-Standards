@@ -403,12 +403,12 @@ public final class ActionBar {
         // the tooltips - but inside the screen's translate to its top-left corner, so undo that
         // rather than re-deriving every position below.
         GuiGraphics graphics = event.getGuiGraphics();
-        graphics.pose().pushMatrix();
-        graphics.pose().translate(-screen.getGuiLeft(), -screen.getGuiTop());
+        graphics.pose().pushPose();
+        graphics.pose().translate(-screen.getGuiLeft(), -screen.getGuiTop(), 0.0F);
         try {
             draw(screen, graphics);
         } finally {
-            graphics.pose().popMatrix();
+            graphics.pose().popPose();
         }
     }
 
@@ -496,7 +496,7 @@ public final class ActionBar {
     }
 
     private static ItemStack iconFor(Action action) {
-        var item = BuiltInRegistries.ITEM.getValue(action.icon());
+        var item = BuiltInRegistries.ITEM.get(action.icon());
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 

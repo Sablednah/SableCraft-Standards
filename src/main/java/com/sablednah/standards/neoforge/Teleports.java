@@ -95,8 +95,8 @@ public final class Teleports {
     private static void preload(MinecraftServer server, Waypoint where) {
         ServerLevel level = where.level(server);
         if (level != null) {
-            level.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.PORTAL,
-                    new net.minecraft.world.level.ChunkPos(where.blockPos()), 1);
+            level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL,
+                    new net.minecraft.world.level.ChunkPos(where.blockPos()), 1, where.blockPos());
         }
     }
 
@@ -286,7 +286,7 @@ public final class Teleports {
         Vec3 from = player.position();
         player.level().playSound(null, from.x, from.y, from.z,
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 0.8F);
-        player.teleportTo(level, x, y, z, Set.of(), destination.yaw(), destination.pitch(), false);
+        player.teleportTo(level, x, y, z, destination.yaw(), destination.pitch());
         level.playSound(null, x, y, z,
                 SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0F, 1.0F);
 

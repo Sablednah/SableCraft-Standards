@@ -5,7 +5,7 @@ import java.util.List;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
 import com.sablednah.standards.Standards;
@@ -34,8 +34,9 @@ import com.sablednah.standards.Standards;
  */
 public final class StandardsKeys {
 
-    private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(
-            Identifier.fromNamespaceAndPath(Standards.MODID, "main"));
+    // 1.21.1 names a key category by its translation key (1.21.11 gives it an id and derives the
+    // key from that). Spelled as 1.21.11 derives it, so the lang file is the same on every line.
+    private static final String CATEGORY = "key.category." + Standards.MODID + ".main";
 
     private static final List<Bound> BOUND = new ArrayList<>();
 

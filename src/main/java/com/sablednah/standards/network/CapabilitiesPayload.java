@@ -10,7 +10,7 @@ import java.util.Set;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 
 import com.sablednah.standards.Standards;
 
@@ -50,7 +50,7 @@ public record CapabilitiesPayload(Set<String> actions, Set<String> active,
         implements CustomPacketPayload {
 
     public static final Type<CapabilitiesPayload> TYPE =
-            new Type<>(Identifier.fromNamespaceAndPath(Standards.MODID, "capabilities"));
+            new Type<>(ResourceLocation.fromNamespaceAndPath(Standards.MODID, "capabilities"));
 
     /**
      * Hand-rolled rather than composed, so the wire format is visible in one place.

@@ -26,7 +26,7 @@ import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.players.NameAndId;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.server.players.UserBanListEntry;
 import net.minecraft.world.SimpleMenuProvider;
 
@@ -106,7 +106,7 @@ public final class ModerationCommands {
         Date expires = new Date(System.currentTimeMillis() + seconds.get() * 1000L);
         String because = reason.isBlank() ? Lang.get("msg.mod.default_reason") : reason;
         server.getPlayerList().getBans().add(new UserBanListEntry(
-                new NameAndId(target.get(), name),
+                new GameProfile(target.get(), name),
                 new Date(), ctx.getSource().getTextName(), expires, because));
 
         ServerPlayer online = server.getPlayerList().getPlayer(target.get());

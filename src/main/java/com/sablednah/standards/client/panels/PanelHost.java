@@ -82,7 +82,7 @@ public final class PanelHost {
      * second access transformer. {@code RecipeBookComponent} is public, and so are
      * {@code isVisible()} and {@code updateScreenPosition(...)}.</p>
      */
-    private static net.minecraft.client.gui.screens.recipebook.RecipeBookComponent<?> recipeBook;
+    private static net.minecraft.client.gui.screens.recipebook.RecipeBookComponent recipeBook;
 
     /**
      * Whether somebody <em>else</em> is holding the inventory somewhere of their own choosing.
@@ -468,7 +468,7 @@ public final class PanelHost {
                 recipeButton = button;
                 recipeButtonOffset = button.getX() - screen.getGuiLeft();
             } else if (listener
-                    instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookComponent<?> b) {
+                    instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookComponent b) {
                 recipeBook = b;
             }
         }

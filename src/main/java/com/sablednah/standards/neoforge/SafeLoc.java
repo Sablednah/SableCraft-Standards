@@ -88,7 +88,7 @@ public final class SafeLoc {
         for (int offset = 0; offset <= range; offset++) {
             for (int sign : offset == 0 ? new int[] {0} : new int[] {1, -1}) {
                 BlockPos feet = near.above(offset * sign);
-                if (feet.getY() < level.getMinY() || feet.getY() > level.getMaxY()) continue;
+                if (feet.getY() < level.getMinBuildHeight() || feet.getY() > level.getMaxBuildHeight() - 1) continue;
                 if (!allowSubmerged && submerged(level, feet)) continue;
                 if (isSafe(level, feet, requireFloor)) return Optional.of(feet);
             }

@@ -197,8 +197,8 @@ public final class Feedback {
      */
     public static Component button(String label, String command, String tooltip) {
         return colored(label).copy().withStyle(style -> style
-                .withClickEvent(new ClickEvent.RunCommand(command))
-                .withHoverEvent(new HoverEvent.ShowText(colored(tooltip))));
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, colored(tooltip))));
     }
 
     /** A line of text with buttons appended, sent as one message. */

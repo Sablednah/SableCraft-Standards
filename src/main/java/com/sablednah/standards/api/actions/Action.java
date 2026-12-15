@@ -3,7 +3,7 @@ package com.sablednah.standards.api.actions;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -31,7 +31,7 @@ import net.minecraft.server.level.ServerPlayer;
  *                   ({@code "fly"}), which is the one liberty the owner of the seam takes
  * @param priority   closeness to the anchor, the same rule the chat decorators use. Higher sits
  *                   nearer the inventory; Standards' own switches are 0
- * @param icon       an item to draw as the icon, resolved on the client. An {@link Identifier}
+ * @param icon       an item to draw as the icon, resolved on the client. An {@link ResourceLocation}
  *                   rather than an {@code ItemStack} so registration cannot depend on registry
  *                   timing, and so a dedicated server never touches item rendering
  * @param tooltipKey a {@code Lang} key. Contributed by your own mod's catalogue, so an owner can
@@ -60,7 +60,7 @@ import net.minecraft.server.level.ServerPlayer;
 public record Action(
         String id,
         int priority,
-        Identifier icon,
+        ResourceLocation icon,
         String tooltipKey,
         String command,
         Predicate<ServerPlayer> available,
@@ -78,13 +78,13 @@ public record Action(
     public record Child(String label, String command) {}
 
     /** An act rather than a state: no lit/dim, no hint, nothing underneath. */
-    public Action(String id, int priority, Identifier icon, String tooltipKey, String command,
+    public Action(String id, int priority, ResourceLocation icon, String tooltipKey, String command,
             Predicate<ServerPlayer> available) {
         this(id, priority, icon, tooltipKey, command, available, null, null, null);
     }
 
     /** A state: drawn lit while {@code active} says so. */
-    public Action(String id, int priority, Identifier icon, String tooltipKey, String command,
+    public Action(String id, int priority, ResourceLocation icon, String tooltipKey, String command,
             Predicate<ServerPlayer> available, Predicate<ServerPlayer> active) {
         this(id, priority, icon, tooltipKey, command, available, active, null, null);
     }
@@ -103,7 +103,7 @@ public record Action(
      * change.</b> Every previously-canonical shape keeps an explicit overload here, permanently, and
      * anything new goes on the end with one of these beside it.</p>
      */
-    public Action(String id, int priority, Identifier icon, String tooltipKey, String command,
+    public Action(String id, int priority, ResourceLocation icon, String tooltipKey, String command,
             Predicate<ServerPlayer> available, Predicate<ServerPlayer> active,
             Function<ServerPlayer, String> hint) {
         this(id, priority, icon, tooltipKey, command, available, active, hint, null);
@@ -115,7 +115,7 @@ public record Action(
      * <p>Left-clicking it runs nothing, so the bar draws it differently — a button that silently
      * ignores a click is worse than no button. Right-clicking opens what is underneath.</p>
      */
-    public static Action category(String id, int priority, Identifier icon, String tooltipKey,
+    public static Action category(String id, int priority, ResourceLocation icon, String tooltipKey,
             Predicate<ServerPlayer> available,
             Function<ServerPlayer, java.util.List<Child>> children) {
         return new Action(id, priority, icon, tooltipKey, "", available, null, null, children);

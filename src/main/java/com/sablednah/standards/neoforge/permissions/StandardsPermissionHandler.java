@@ -17,7 +17,7 @@ import com.sablednah.standards.Standards;
 import com.sablednah.standards.StandardsConfig;
 import com.sablednah.standards.core.PermissionRules;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -79,8 +79,8 @@ import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
  */
 public final class StandardsPermissionHandler implements IPermissionHandler {
 
-    public static final Identifier IDENTIFIER =
-            Identifier.fromNamespaceAndPath(Standards.MODID, "permissions");
+    public static final ResourceLocation IDENTIFIER =
+            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "permissions");
 
     /** What {@link PermissionRules} calls the player's own tier, and what {@code /rank} prints. */
     public static final String SELF_SCOPE = "you";
@@ -94,7 +94,7 @@ public final class StandardsPermissionHandler implements IPermissionHandler {
     }
 
     @Override
-    public Identifier getIdentifier() {
+    public ResourceLocation getIdentifier() {
         return IDENTIFIER;
     }
 
