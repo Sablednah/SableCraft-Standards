@@ -250,7 +250,7 @@ the requester. `Request.traveller()`/`host()` own that, and `SelfTest` asserts b
 it is invisible until two real people try it, at which point one of them is somewhere they never
 asked to be.
 
-### 9. Four mixins: two hide a player, two stop fire crossing a claim line
+### 9. Eight mixins: six hide a player, two stop fire crossing a claim line
 
 `ServerPlayerVanishMixin` injects into `ServerPlayer.broadcastToPlayer`, which is the question
 vanilla's own entity tracker asks every pass:
@@ -272,15 +272,18 @@ case by hand. `StartTracking` is not cancellable, so it can only undo, never pre
 non-applying mixin fail loudly; without it, vanish would silently stop hiding anyone and look like
 a permissions bug.
 
-**There are four now, and the bar did not move — each one had to clear it.** Two for `/vanish`
-(`ServerPlayer.broadcastToPlayer`, `LivingEntity.isPushable`) and two for fire in claimed land
+**There are eight now, and the bar did not move — each one had to clear it.** Six for `/vanish`
+(`ServerPlayer.broadcastToPlayer`, `LivingEntity.isPushable`, and since 1.13.4
+`LivingEntity.makeWaypointConnectionWith` for the locator bar, the join and leave broadcasts in
+`PlayerList.placeNewPlayer` and `ServerGamePacketListenerImpl.removePlayerFromWorld`, and
+`AbstractArrow.playerTouch`) and two for fire in claimed land
 (`ServerLevel.canSpreadFireAround`, and `FireBlock`'s `checkBurnOut` plus `getIgniteOdds`). The fire
 pair earned it the same way vanish did: **there is no event**. Fire consuming a block is not a
 player break, so `BreakBlockEvent` — which is player-only — never fires; `FireBlock.checkBurnOut` is
 private with no NeoForge hook patched into it; and `EntityMobGriefingEvent` needs an entity that
 spreading fire does not have. Every alternative was a worse mixin or a guess.
 
-The rule that replaces "don't add a second" is the one those four actually share: **a mixin needs a
+The rule that replaces "don't add a second" is the one all of them actually share: **a mixin needs a
 question vanilla already asks and no event exposes.** Anything else is a mixin because reaching for
 one was easier than looking.
 
@@ -300,6 +303,12 @@ with an `isEmpty()` check — the feature costs nothing on a server where nobody
 *world's* reactions to them are not. A chest they open still animates, and that is deliberate —
 suppressing it would mean suppressing the sound, the particles and every other second-order effect,
 and there is no end to that list.
+
+⚠ **Every Minecraft release can add a new way to be noticed, and vanish is never told.** The entity
+tracker, the tab list and the locator bar are three separate systems; 1.21.6 added the third, and in
+every release until 1.13.4 a dot above everyone's hotbar followed vanished staff across the map. It
+was found in the background of a screenshot taken to check something else. On each new version, ask
+what now shows one player to another.
 
 But **item pickup is on the other side of the line**, because it is not an act they chose: you walk
 past an arrow and it is gone from everyone's screen with nobody standing there. That gives you away
