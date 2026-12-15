@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.sablednah.standards.core.VanishGate;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.server.MinecraftServer;
@@ -31,6 +32,8 @@ import net.minecraft.server.level.ServerPlayer;
  * <tr><td>incoming damage</td><td>anything else the world does in reaction</td></tr>
  * <tr><td>being pushed</td><td></td></tr>
  * <tr><td>being messaged by those who cannot see you</td><td></td></tr>
+ * <tr><td>join, leave and AFK messages</td><td></td></tr>
+ * <tr><td>picking up items, arrows and tridents</td><td></td></tr>
  * </table>
  *
  * <p>Two reasons. It is more fun — a chest opening by itself is the point of being a ghost. And it
@@ -65,6 +68,36 @@ public final class Vanish {
             ServerPlayer viewer = server.getPlayerList().getPlayer(viewerId);
             return viewer == null || canSee(viewer);
         });
+        VanishGate.setQuietAnnouncer((player, message) ->
+                announceQuietly((ServerPlayer) player, (Component) message));
+        VanishGate.setLeavesPickups(player ->
+                !com.sablednah.standards.StandardsConfig.VANISH_PICKUP.get());
+    }
+
+    /**
+     * A vanished player's "joined the game" and "left the game", told only to those who can see
+     * them. Everyone else learning that somebody invisible just arrived is vanish undone by a line
+     * of chat. The server log still gets it: an owner reading back must see who was on.
+     *
+     * <p>The saved flag is asked as well as the live hold. Vanilla announces a join before any
+     * login event, so {@link #onLogin} has not restored the hold yet; and on some loaders the
+     * logout event has already dropped it by the time the leave is announced.</p>
+     *
+     * @return true if handled, so vanilla's broadcast must not run
+     */
+    static boolean announceQuietly(ServerPlayer player, Component message) {
+        if (!isVanished(player) && !StandardsAttachments.of(player).vanished()) {
+            return false;
+        }
+        MinecraftServer server = player.level().getServer();
+        if (server == null) return false;
+        server.sendSystemMessage(message);
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+            if (viewer == player || canSee(viewer)) {
+                viewer.sendSystemMessage(message);
+            }
+        }
+        return true;
     }
 
     /**
