@@ -24,11 +24,16 @@ MC="$(sed -n 's/^minecraft_version=\(.*\)$/\1/p' gradle.properties)"
 # JAVA_HOME first, then look through the sibling mods' portable JDKs — no repo here carries one.
 if [ -z "${JAVA_HOME:-}" ]; then
     case "$MC" in
-        1.*) want=jdk21 ;;
-        *)   want=jdk25 ;;
+        1.20.*) want=jdk17 ;;
+        1.*)    want=jdk21 ;;
+        *)      want=jdk25 ;;
     esac
+    # ../../ as well: a branch checked out in SableCraft-Standards-worktrees/<line> sits one level
+    # deeper than the main checkout.
     for candidate in "$ROOT/tools/$want" "$ROOT/../MobHealth-Forge/tools/$want" \
-                     "$ROOT/../CityWorld-ReForged/tools/$want"; do
+                     "$ROOT/../CityWorld-ReForged/tools/$want" \
+                     "$ROOT/../../MobHealth-Forge/tools/$want" \
+                     "$ROOT/../../CityWorld-ReForged/tools/$want"; do
         if [ -d "$candidate" ]; then JAVA_HOME="$candidate"; break; fi
     done
     if [ -z "${JAVA_HOME:-}" ]; then
@@ -39,41 +44,65 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
-LOG="$(mktemp)"
-trap 'rm -f "$LOG"' EXIT
+# Kept, not a temp file: a failed check is read from here afterwards.
+mkdir -p build
+LOG="$ROOT/build/selftest-latest.log"
+: > "$LOG"
 
 echo ">> Minecraft $MC, JDK at $JAVA_HOME"
 echo ">> Booting the dev server with -Pselftest (first run decompiles Minecraft; be patient)"
 
+# Factions is in the build only on the lines it ships on (see settings.gradle); elsewhere there is
+# no second block to wait for, and waiting for one would time out on a green run.
+if grep -q "^include('factions')" settings.gradle; then WANT_FACTIONS=1; else WANT_FACTIONS=0; fi
+
 # --stop the server itself once it has answered. Gradle cannot pipe stdin to a dev server, so the
 # run is killed once both blocks have appeared rather than asked to shut down politely.
-( ./gradlew runServer -Pselftest --console=plain > "$LOG" 2>&1 || true ) &
+#
+# ⚠ In its OWN process group (setsid), and killed as that group. This used to end with
+# `pkill -f runServer`, which matches every dev server on the machine - and the sibling mods run
+# theirs alongside (on 2026-12-14 a CityWorld session had three up while this ran). Killing
+# somebody else's server looks like their session crashing, in a terminal nobody is watching.
+# SELFTEST_TASK picks the run: the dev server by default; on the Fabric line, runSelfTest is the
+# shipped (remapped) jar on a production server.
+TASK="${SELFTEST_TASK:-runServer -Pselftest}"
+# 1.20.1 under WSL: a no-op lshw first on PATH, or the server's start-up hardware probe takes ten
+# minutes before it says anything (see scripts/wsl-stubs/lshw). On PATH here rather than in
+# build.gradle, because Loom's production run task has no environment setting; Gradle and the
+# server it forks inherit this one.
+if [ -e /proc/sys/fs/binfmt_misc/WSLInterop ] && [ -d scripts/wsl-stubs ]; then
+    export PATH="$PWD/scripts/wsl-stubs:$PATH"
+fi
+setsid bash -c './gradlew $1 --console=plain > "$0" 2>&1 || true' "$LOG" "$TASK" &
 GRADLE_PID=$!
+stop_run() { kill -- -"$GRADLE_PID" 2>/dev/null || true; }
 
 DEADLINE=$(( $(date +%s) + ${SELFTEST_TIMEOUT:-1800} ))
 while true; do
-    if grep -qE "self-test (PASSED|FAILED)" "$LOG" 2>/dev/null \
-       && grep -qc "Factions self-test" "$LOG" >/dev/null 2>&1; then
+    if grep -qE "Standards self-test (PASSED|FAILED)" "$LOG" 2>/dev/null \
+       && { [ "$WANT_FACTIONS" = 0 ] || grep -qc "Factions self-test" "$LOG" >/dev/null 2>&1; }; then
         sleep 2   # let the second block finish printing
         break
     fi
-    if grep -qE "^FAILURE: |Failed to initialize server" "$LOG" 2>/dev/null; then
+    # A crash during start-up ends Gradle with BUILD SUCCESSFUL and no verdict at all, so "Gradle
+    # finished" without a verdict is a failure too - or this would wait out the whole deadline.
+    if grep -qE "^FAILURE: |Failed to initialize server|Preparing crash report|^BUILD (SUCCESSFUL|FAILED)" "$LOG" 2>/dev/null; then
+        grep -aE "Caused by|Exception caught|Critical injection" "$LOG" | sort -u | head -5 >&2 || true
         echo "!! The server failed to start." >&2
         tail -40 "$LOG" >&2
-        kill $GRADLE_PID 2>/dev/null || true
+        stop_run
         exit 1
     fi
     if [ "$(date +%s)" -gt "$DEADLINE" ]; then
         echo "!! Timed out waiting for the self-test." >&2
         tail -40 "$LOG" >&2
-        kill $GRADLE_PID 2>/dev/null || true
+        stop_run
         exit 1
     fi
     sleep 5
 done
 
-pkill -f "runServer" 2>/dev/null || true
-kill $GRADLE_PID 2>/dev/null || true
+stop_run
 
 echo
 grep -E "self-test (PASSED|FAILED)" "$LOG" | sed 's/^.*\]: //' | sed 's/^/   /'
