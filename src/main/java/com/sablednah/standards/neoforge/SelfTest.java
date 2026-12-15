@@ -96,6 +96,7 @@ public final class SelfTest {
         checkReputation(server);
         checkCapabilityPayload();
         checkFakePlayerNet(server);
+        checkVanishLeaks(server);
         checkHomeRename(server);
         checkActionSeam();
         checkBuildStamp();
@@ -1435,6 +1436,58 @@ public final class SelfTest {
         } catch (RuntimeException e) {
             check("Net's guard survives a fake player (threw " + e + ")", false);
         }
+    }
+
+    /**
+     * The ways a vanished player was still given away after the body and the Tab list were right:
+     * join/leave messages, and arrows they walked over. Found by people, not by a test, so each is
+     * checked here with a control that must NOT be hidden. (The newer lines check the locator bar
+     * here too; this Minecraft has none.)
+     *
+     * <p>What this cannot reach is the wire: that a real login is not announced needs two clients.</p>
+     */
+    private void checkVanishLeaks(MinecraftServer server) {
+        var level = server.overworld();
+        var subject = net.minecraftforge.common.util.FakePlayerFactory.get(level,
+                new com.mojang.authlib.GameProfile(
+                        UUID.nameUUIDFromBytes("selftest-leak-subject".getBytes()), "leak_subject"));
+        var message = net.minecraft.network.chat.Component.literal("selftest: leak_subject joined");
+        try {
+            check("a visible player's join is left to vanilla (control)",
+                    !VanishGate.announcedQuietly(subject, message));
+            check("a visible player picks up a landed arrow (control)", takesArrow(level, subject));
+
+            VanishGate.hold(subject.getUUID(), "selftest", true);
+            check("a vanished player's join is announced quietly",
+                    VanishGate.announcedQuietly(subject, message));
+            check("a vanished player leaves a landed arrow where it is",
+                    takesArrow(level, subject) == com.sablednah.standards.StandardsConfig.VANISH_PICKUP.get());
+
+            // A login is announced before onLogin restores the hold, so only the saved flag knows.
+            VanishGate.hold(subject.getUUID(), "selftest", false);
+            StandardsAttachments.of(subject).setVanished(true);
+            check("...and so is one whose vanish is saved but not yet restored",
+                    VanishGate.announcedQuietly(subject, message));
+        } catch (RuntimeException e) {
+            check("the vanish leak checks ran (threw " + e + ")", false);
+        } finally {
+            StandardsAttachments.of(subject).setVanished(false);
+            VanishGate.clear(subject.getUUID());
+            subject.getInventory().clearContent();
+        }
+    }
+
+    /** Whether touching an arrow that can be collected collects it. */
+    private static boolean takesArrow(net.minecraft.server.level.ServerLevel level,
+            net.minecraft.server.level.ServerPlayer player) {
+        var arrow = new net.minecraft.world.entity.projectile.Arrow(
+                net.minecraft.world.entity.EntityType.ARROW, level);
+        arrow.pickup = net.minecraft.world.entity.projectile.AbstractArrow.Pickup.ALLOWED;
+        arrow.setNoPhysics(true); // vanilla's other "may be collected" state; inGround is protected
+        arrow.playerTouch(player);
+        boolean taken = arrow.isRemoved();
+        arrow.discard();
+        return taken;
     }
 
     /**

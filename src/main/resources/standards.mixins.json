@@ -7,6 +7,9 @@
   "mixins": [
     "ServerPlayerVanishMixin",
     "LivingEntityVanishMixin",
+    "PlayerListVanishMixin",
+    "ServerGamePacketListenerVanishMixin",
+    "AbstractArrowVanishMixin",
     "FireBlockMixin"
   ],
   "injectors": {
