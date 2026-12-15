@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The whole of {@code /vanish}'s hiding, in one method.
+ * The body half of {@code /vanish}: nobody is sent an entity they may not see.
  *
- * <p><b>Standards' only mixin, and it is deliberate.</b> Vanilla's entity tracker already asks a
+ * <p><b>The first mixin here, and the pattern for the rest.</b> Vanilla's entity tracker already asks a
  * question every tick that is exactly the one vanish needs to answer:</p>
  *
  * <pre>{@code
@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * API and the mod config, all while {@code ServerPlayer} was mid-transform. {@code VanishGate}
  * imports nothing but {@code java.util}. Keep it that way.</p>
  *
- * <p><b>Cross-version note:</b> this is the mod's one piece of version-fragile surface. The method
+ * <p><b>Cross-version note:</b> the mixins are the mod's most version-fragile surface. This method
  * is public, tiny, and has been stable for many versions, but check it first on any Minecraft
  * update — a silently non-applying mixin means vanish stops hiding anyone, which looks like a
  * permissions problem rather than a mixin problem. {@code defaultRequire: 1} makes it fail loudly

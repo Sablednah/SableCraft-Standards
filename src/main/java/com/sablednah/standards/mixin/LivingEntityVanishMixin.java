@@ -16,9 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * collides, so walking around until something pushes back locates hidden staff exactly. Reported
  * during two-player testing, alongside the same problem in projectile form.</p>
  *
- * <p><b>This is the mod's second mixin, and it breaks the rule the first one sets</b> — don't add
- * another without the same weight of justification. It has it: this is the same feature, the same
- * failure (vanish being defeated), and there is no NeoForge event for entity pushing. The obvious
+ * <p><b>A mixin because there is no other way to ask</b>: no loader fires an event for entity
+ * pushing, which is the bar every mixin here has to clear (CLAUDE.md, decision 9). The obvious
  * alternative, a scoreboard team with {@code collisionRule=never}, is worse than a mixin here:
  * joining a scoreboard team removes a player from any other, which would quietly break FTB Teams
  * and anything else managing team membership.</p>
