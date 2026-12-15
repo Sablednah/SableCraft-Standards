@@ -2,7 +2,7 @@ package com.sablednah.standards.neoforge;
 
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 /**
  * The one true clientbound send.
@@ -29,7 +29,7 @@ public final class Net {
         // is two checks that can disagree, and when the screen fails to open there is then no way
         // to tell which of them was wrong.
         if (listening(player, payload.type())) {
-            PacketDistributor.sendToPlayer(player, payload);
+            ServerPlayNetworking.send(player, payload);
             return true;
         }
         return false;
@@ -45,9 +45,13 @@ public final class Net {
         // class and its subclasses; isConnected() catches a mod that hand-rolls a fake ServerPlayer
         // without it. Other mods' fake players reach this method, since it is public.
         return player.connection != null
-                && !player.isFakePlayer()
-                && player.connection.getConnection().isConnected()
-                && player.connection.hasChannel(type);
+                // FABRIC LINE: Fabric API's FakePlayer, where NeoForge patches isFakePlayer() in.
+                && !(player instanceof net.fabricmc.fabric.api.entity.FakePlayer)
+                // FABRIC LINE: vanilla's isAcceptingMessages(), where NeoForge patches in
+                // getConnection(): "connected, and not mid-switch to configuration", and a send
+                // in either of those states would not arrive either.
+                && player.connection.isAcceptingMessages()
+                && ServerPlayNetworking.canSend(player, type.id());
     }
 
     private Net() {}

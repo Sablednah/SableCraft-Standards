@@ -94,9 +94,16 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
     private static final Codec<StandardsGroups> CODEC =
             Snapshot.CODEC.xmap(StandardsGroups::new, StandardsGroups::snapshot);
 
-    public static final net.minecraft.world.level.saveddata.SavedDataType<StandardsGroups> TYPE =
-            new net.minecraft.world.level.saveddata.SavedDataType<>(
+    public static final com.sablednah.standards.neoforge.compat.SavedDataType<StandardsGroups> TYPE =
+            new com.sablednah.standards.neoforge.compat.SavedDataType<>(
                     "standards_groups", StandardsGroups::new, CODEC, null);
+
+    /** 1.21.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,
+                                               net.minecraft.core.HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
 
     /** Keyed by id, which never changes; the name is just a field. */
     private final Map<String, Entry> groups = new LinkedHashMap<>();
@@ -145,7 +152,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
     }
 
     public static StandardsGroups get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     private static String key(String group, UUID player) {
@@ -194,7 +201,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
     }
 
     /** The id of the group this player is in, or null. One lookup: safe on any hot path. */
-    public @org.jspecify.annotations.Nullable String groupIdOf(UUID player) {
+    public @org.jetbrains.annotations.Nullable String groupIdOf(UUID player) {
         return memberOf.get(player);
     }
 
@@ -206,7 +213,7 @@ public final class StandardsGroups extends net.minecraft.world.level.saveddata.S
         entry.members().forEach(m -> memberOf.put(m, entry.id()));
     }
 
-    private @org.jspecify.annotations.Nullable Entry removeGroup(String groupId) {
+    private @org.jetbrains.annotations.Nullable Entry removeGroup(String groupId) {
         Entry old = groups.remove(groupId);
         if (old != null) {
             old.members().forEach(m -> memberOf.remove(m, groupId));

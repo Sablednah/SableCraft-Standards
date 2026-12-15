@@ -27,7 +27,7 @@ import org.slf4j.Logger;
  * an action <em>is</em>.</p>
  *
  * <p>Registering costs nothing on a dedicated server beyond the record itself: the icon is an
- * {@link net.minecraft.resources.Identifier} and is never resolved there.</p>
+ * {@link net.minecraft.resources.ResourceLocation} and is never resolved there.</p>
  */
 public final class Actions {
 

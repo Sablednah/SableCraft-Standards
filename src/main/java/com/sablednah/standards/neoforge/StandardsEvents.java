@@ -5,7 +5,7 @@ import com.sablednah.standards.StandardsConfig;
 import com.sablednah.standards.api.economy.Economy;
 import com.sablednah.standards.core.Waypoint;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import com.sablednah.standards.api.chat.Chat;
@@ -15,13 +15,19 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.level.GameType;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForgeMod;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import com.sablednah.standards.platform.FabricHooks;
+import com.sablednah.standards.platform.Platform;
+
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Game-bus handlers: player lifecycle, keeping the switches applied, and driving teleport warmups.
@@ -34,6 +40,55 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  */
 public final class StandardsEvents {
 
+    /** Damage refusals run in this phase, ahead of everyone: NeoForge's {@code EventPriority.HIGHEST}. */
+    private static final ResourceLocation REFUSE_PHASE =
+            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "refuse");
+    /** And the hit landing in this one, after everyone has had their say: {@code LOWEST}. */
+    private static final ResourceLocation LANDED_PHASE =
+            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "landed");
+
+    /**
+     * FABRIC LINE: what {@code NeoForge.EVENT_BUS.register(StandardsEvents.class)} does with the
+     * {@code @SubscribeEvent} methods, written out. Each handler keeps its NeoForge name so the
+     * two lines can be read side by side; where Fabric API has no event the slot is filled by a
+     * mixin through {@link FabricHooks} (see {@code mixin/fabric/}).
+     */
+    public static void register() {
+        FabricHooks.commandStarting = (source, line) ->
+                onCommand((net.minecraft.commands.CommandSourceStack) source, line);
+        FabricHooks.gameModeChanged = player -> onGameModeChange((ServerPlayer) player);
+        FabricHooks.refuseTarget = StandardsEvents::onVanishedTargeted;
+        FabricHooks.refusePickup = StandardsEvents::onVanishedPickup;
+        FabricHooks.passThrough = StandardsEvents::onProjectileImpact;
+
+        ServerLifecycleEvents.SERVER_STARTING.register(StandardsEvents::onServerStarting);
+        ServerLifecycleEvents.SERVER_STARTED.register(StandardsEvents::onServerStarted);
+        ServerLifecycleEvents.SERVER_STOPPING.register(StandardsEvents::onServerStopping);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> Platform.server(null));
+        ServerTickEvents.END_SERVER_TICK.register(StandardsEvents::onServerTick);
+
+        ServerPlayerEvents.JOIN.register(StandardsEvents::onLogin);
+        ServerPlayerEvents.LEAVE.register(StandardsEvents::onLogout);
+        ServerPlayerEvents.COPY_FROM.register(StandardsEvents::onClone);
+        ServerPlayerEvents.AFTER_RESPAWN.register(StandardsEvents::onRespawn);
+        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(
+                StandardsEvents::onChangedDimension);
+
+        Event<ServerLivingEntityEvents.AllowDamage> damage = ServerLivingEntityEvents.ALLOW_DAMAGE;
+        damage.addPhaseOrdering(REFUSE_PHASE, Event.DEFAULT_PHASE);
+        damage.addPhaseOrdering(Event.DEFAULT_PHASE, LANDED_PHASE);
+        damage.register(REFUSE_PHASE, StandardsEvents::onIncomingDamage);
+        // Fabric stops at the first listener that refuses, so this one is reached only by a hit
+        // nobody refused: the same as a LOWEST listener that does not receive cancelled events.
+        damage.register(LANDED_PHASE, StandardsEvents::onDamageLanding);
+        ServerLivingEntityEvents.AFTER_DEATH.register(StandardsEvents::onDeath);
+
+        ServerMessageEvents.ALLOW_CHAT_MESSAGE.register(StandardsEvents::onChat);
+        UseItemCallback.EVENT.register(StandardsEvents::onPowerToolUse);
+        UseBlockCallback.EVENT.register(StandardsEvents::onPowerToolUseOnBlock);
+    }
+
+
 
     /**
      * Note which command a player is running, so a teleport made during it can say so.
@@ -42,31 +97,28 @@ public final class StandardsEvents {
      * with a warmup lands long after this has gone — {@link Teleports} therefore takes the label
      * when the teleport is <em>requested</em>, not when it arrives.</p>
      */
-    @SubscribeEvent
-    static void onCommand(net.neoforged.neoforge.event.CommandEvent event) {
-        var source = event.getParseResults().getContext().getSource();
+    static void onCommand(net.minecraft.commands.CommandSourceStack source, String line) {
         ServerPlayer player = source.getPlayer();
         if (player == null) {
             return;
         }
-        CommandTrace.begin(player.getUUID(), event.getParseResults().getReader().getString());
+        CommandTrace.begin(player.getUUID(), line);
         // Cleared next tick rather than here: the dispatcher has not run yet when this fires, so
         // clearing now would clear it before the command it describes has done anything.
         player.level().getServer().execute(() -> CommandTrace.end(player.getUUID()));
     }
 
-    @SubscribeEvent
-    static void onServerStarting(ServerAboutToStartEvent event) {
+    static void onServerStarting(net.minecraft.server.MinecraftServer server) {
+        Platform.server(server);
         // messages.yml: written with the full catalogue on first run, merged thereafter.
         Lang.load();
     }
 
-    @SubscribeEvent
-    static void onServerTick(ServerTickEvent.Post event) {
-        Teleports.tick(event.getServer());
-        TeleportRequests.tick(event.getServer());
-        Afk.tick(event.getServer());
-        com.sablednah.standards.neoforge.permissions.Promotions.tick(event.getServer());
+    static void onServerTick(net.minecraft.server.MinecraftServer server) {
+        Teleports.tick(server);
+        TeleportRequests.tick(server);
+        Afk.tick(server);
+        com.sablednah.standards.neoforge.permissions.Promotions.tick(server);
         // Twice a second, and only sends where the answer moved. See Capabilities.tick for why
         // this is polled rather than notified from every command that could change an answer.
         //
@@ -77,7 +129,10 @@ public final class StandardsEvents {
         // in the seam; at half a second it is not worth the surface, and the on/off state is read
         // live every frame so a toggle lights up without the button list changing at all.
         if (++capabilityTicks % 10 == 0) {
-            Capabilities.tick(event.getServer());
+            Capabilities.tick(server);
+            // Same cadence and the same reason: a permission can move from anywhere, and only a
+            // poll hears all of them. See Vanish.TOLD.
+            Vanish.tick(server);
         }
     }
 
@@ -85,9 +140,7 @@ public final class StandardsEvents {
 
     // --- lifecycle ---
 
-    @SubscribeEvent
-    static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+    static void onLogin(ServerPlayer player) {
 
         healStaleWalkSpeed(player);
 
@@ -202,21 +255,20 @@ public final class StandardsEvents {
                 + " " + Lang.get("term.list.and") + " " + parts.get(last);
     }
 
-        @SubscribeEvent
-    static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        Teleports.forget(event.getEntity().getUUID());
-        com.sablednah.standards.api.combat.Combat.forget(event.getEntity().getUUID());
-        if (event.getEntity() instanceof ServerPlayer leaving) {
+        static void onLogout(ServerPlayer leavingPlayer) {
+        Teleports.forget(leavingPlayer.getUUID());
+        com.sablednah.standards.api.combat.Combat.forget(leavingPlayer.getUUID());
+        if (leavingPlayer instanceof ServerPlayer leaving) {
             // Where they stood, for /tpoffline. Written once, on the way out.
             StandardsData.get(leaving.level().getServer()).rememberLogout(leaving);
         }
         // Their open requests go with them. Leaving them would let someone accept a request from
         // a player who logged off ten minutes ago and teleport to wherever they happened to be.
-        TeleportRequests.closeAllInvolving(event.getEntity().getUUID());
+        TeleportRequests.closeAllInvolving(leavingPlayer.getUUID());
         com.sablednah.standards.neoforge.commands.MessageCommands.forget(
-                event.getEntity().getUUID());
-        Afk.forget(event.getEntity().getUUID());
-        if (event.getEntity() instanceof ServerPlayer player) {
+                leavingPlayer.getUUID());
+        Afk.forget(leavingPlayer.getUUID());
+        if (leavingPlayer instanceof ServerPlayer player) {
             Vanish.onLogout(player);
         }
     }
@@ -244,28 +296,20 @@ public final class StandardsEvents {
      * level yet. So the state is written here and the packet is left to the respawn event below,
      * which stays as an idempotent safety net for respawn paths that never clone.</p>
      */
-    @SubscribeEvent
-    static void onClone(PlayerEvent.Clone event) {
-        if (!event.isWasDeath()) {
+    static void onClone(ServerPlayer oldPlayer, ServerPlayer player, boolean alive) {
+        if (alive) {
             return; // returning from the End keeps everything; nothing to repair
         }
-        if (event.getEntity() instanceof ServerPlayer player) {
-            applySwitches(player, false);
-        }
+        applySwitches(player, false);
     }
 
-    @SubscribeEvent
-    static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            applySwitches(player);
-        }
+    static void onRespawn(ServerPlayer oldPlayer, ServerPlayer player, boolean alive) {
+        applySwitches(player);
     }
 
-    @SubscribeEvent
-    static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            applySwitches(player);
-        }
+    static void onChangedDimension(ServerPlayer player, net.minecraft.server.level.ServerLevel origin,
+            net.minecraft.server.level.ServerLevel destination) {
+        applySwitches(player);
     }
 
     /**
@@ -273,10 +317,11 @@ public final class StandardsEvents {
      * back afterwards — and after, not during: the event fires before the change is applied, so
      * writing abilities here would simply be overwritten a moment later.
      */
-    @SubscribeEvent
-    static void onGameModeChange(PlayerEvent.PlayerChangeGameModeEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        GameType next = event.getNewGameMode();
+    static void onGameModeChange(ServerPlayer player) {
+        // FABRIC LINE: asked AFTER the change (see ServerPlayerGameModeMixin), so the mode is
+        // simply the player's own. Still deferred, as on NeoForge: one tick later nothing else
+        // in the same change can rebuild the flags over the top of ours.
+        GameType next = player.gameMode.getGameModeForPlayer();
         player.level().getServer().execute(() -> {
             if (player.isRemoved()) return;
             // Creative and spectator fly on their own terms; re-asserting ours would fight the
@@ -287,32 +332,34 @@ public final class StandardsEvents {
         });
     }
 
-    /** Our flight grant, held as an attribute modifier so it can be removed without collateral. */
-    private static final Identifier FLIGHT_MODIFIER =
-            Identifier.fromNamespaceAndPath(Standards.MODID, "fly_command");
+    /**
+     * FABRIC LINE: players whose {@code mayfly} WE turned on, this session.
+     *
+     * <p>Fabric has no {@code CREATIVE_FLIGHT} attribute (NeoForge added it), so there is no
+     * shared place for several mods' grants to sit side by side, and {@code mayfly} is the only
+     * lever. The rule that keeps it civil, the same as on Forge 1.20.1: <b>only take away what we
+     * gave.</b> {@code /fly off} clears {@code mayfly} for a player in this set and leaves
+     * everybody else's alone, so a flight ring or another mod's skill is not grounded by a command
+     * about ours. Not saved: the switch in {@code PlayerState} is re-applied on every login, which
+     * puts anyone flying by us back in.</p>
+     */
+    private static final java.util.Set<java.util.UUID> GRANTED_FLIGHT =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** Our slice of movement speed, so /speed composes with potions and other mods' modifiers. */
-    private static final Identifier WALK_SPEED_MODIFIER =
-            Identifier.fromNamespaceAndPath(Standards.MODID, "walk_speed");
+    private static final ResourceLocation WALK_SPEED_MODIFIER =
+            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "walk_speed");
 
     /**
      * Put the player's saved switches back into effect.
      *
-     * <h2>Why flight is an attribute and not a flag</h2>
+     * <h2>Flight on this line is the flag, carefully</h2>
      *
-     * <p>The obvious implementation is {@code abilities.mayfly = true}, and NeoForge has
-     * deprecated exactly that: it is a single boolean that any number of mods want to own, so
-     * whoever writes {@code false} last takes flight away from everyone else's feature. The
-     * replacement is {@code NeoForgeMod.CREATIVE_FLIGHT}, a boolean attribute where each grant is
-     * a modifier with its own id — ours goes on and comes off without touching anybody else's.</p>
-     *
-     * <p><b>But the attribute alone is not enough here</b>, and this is the part worth writing
-     * down: {@code ClientboundPlayerAbilitiesPacket} is built from {@code abilities.mayfly}
-     * directly, so a <em>vanilla</em> client is never told about the attribute. The server would
-     * happily accept it flying while its own client refuses to leave the ground — the mod's
-     * central promise broken in the quietest possible way. So the attribute stays the source of
-     * truth and {@code mayfly} is written as a derived cache of it, purely so the packet carries
-     * the right answer.</p>
+     * <p>On NeoForge flight is a grant on {@code NeoForgeMod.CREATIVE_FLIGHT}, an attribute where
+     * each mod's grant is its own modifier, with {@code mayfly} mirrored from it so a vanilla
+     * client's abilities packet carries the answer (decision 3). Fabric has no such attribute, so
+     * {@code mayfly} is written directly, and the rule that keeps that civil is
+     * {@link #GRANTED_FLIGHT}'s: only ever take away a flight we gave.</p>
      */
     public static void applySwitches(ServerPlayer player) {
         applySwitches(player, true);
@@ -328,24 +375,13 @@ public final class StandardsEvents {
         PlayerState state = StandardsAttachments.of(player);
         boolean creativeish = player.isCreative() || player.isSpectator();
 
-        AttributeInstance flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
-        if (flight != null) {
-            flight.removeModifier(FLIGHT_MODIFIER);
-            if (state.fly()) {
-                // Transient: our copy of the truth is the attachment, re-applied on every login,
-                // respawn and dimension change. A saved modifier would just be a second one to
-                // keep in sync.
-                flight.addTransientModifier(new AttributeModifier(
-                        FLIGHT_MODIFIER, 1.0D, AttributeModifier.Operation.ADD_VALUE));
-            }
-        }
-
+        // FABRIC LINE: mayfly is written directly, as the only lever there is (see GRANTED_FLIGHT).
         var abilities = player.getAbilities();
-        boolean mayFly = creativeish
-                || (flight != null && flight.getValue() > 0.0D)
-                || abilities.instabuild;
-        abilities.mayfly = mayFly;
-        if (!mayFly) {
+        if (state.fly()) {
+            abilities.mayfly = true;
+            GRANTED_FLIGHT.add(player.getUUID());
+        } else if (GRANTED_FLIGHT.remove(player.getUUID()) && !creativeish && !abilities.instabuild) {
+            abilities.mayfly = false;
             // Otherwise /fly off leaves them airborne until they happen to touch a block.
             abilities.flying = false;
         }
@@ -424,16 +460,11 @@ public final class StandardsEvents {
      * something that was hunting them before they vanished — that is the {@code /vanish} equivalent
      * of walking away from a fight, and pretending otherwise would be a claim this cannot keep.</p>
      */
-    @SubscribeEvent
-    static void onVanishedTargeted(
-            net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+    static boolean onVanishedTargeted(Object mob, Object newTarget) {
         if (StandardsConfig.VANISH_TARGETED.get()) {
-            return; // the owner wants mobs to keep hunting them
+            return false; // the owner wants mobs to keep hunting them
         }
-        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer target
-                && Vanish.isVanished(target)) {
-            event.setCanceled(true);
-        }
+        return newTarget instanceof ServerPlayer target && Vanish.isVanished(target);
     }
 
     /**
@@ -444,15 +475,11 @@ public final class StandardsEvents {
      * nobody standing there is as much of a give-away as being seen — and unlike the chest
      * animation, which stays visible on purpose, this is not an act the player chose.</p>
      */
-    @SubscribeEvent
-    static void onVanishedPickup(
-            net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre event) {
+    static boolean onVanishedPickup(Object item, Object who) {
         if (StandardsConfig.VANISH_PICKUP.get()) {
-            return; // the owner wants vanish to still tidy up
+            return false; // the owner wants vanish to still tidy up
         }
-        if (event.getPlayer() instanceof ServerPlayer player && Vanish.isVanished(player)) {
-            event.setCanPickup(net.minecraft.util.TriState.FALSE);
-        }
+        return who instanceof ServerPlayer player && Vanish.isVanished(player);
     }
 
     // --- god mode ---
@@ -472,24 +499,22 @@ public final class StandardsEvents {
                                 to, victim.blockPosition()));
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        static boolean onIncomingDamage(net.minecraft.world.entity.LivingEntity entity,
+            net.minecraft.world.damagesource.DamageSource source, float amount) {
+        if (!(entity instanceof ServerPlayer player)) return true;
         if (StandardsAttachments.of(player).god()) {
-            event.setCanceled(true);
-            return;
+            return false;
         }
         // Invisible is not the same as untouchable, and the gap is exploitable: an entity that is
         // hidden still has a hitbox, so someone who knows roughly where staff are standing can
         // find them with arrows. Found by hitting a vanished player on purpose, aiming from the
         // other screen.
         if (StandardsConfig.VANISH_INVULNERABLE.get() && Vanish.isVanished(player)) {
-            event.setCanceled(true);
-            return;
+            return false;
         }
         // Who may hurt whom, asked once for the whole server rather than by each mod that has an
         // opinion. Before the combat tag: a blow that was never allowed did not start a fight.
-        var attacker = com.sablednah.standards.api.combat.Combat.playerBehind(event.getSource());
+        var attacker = com.sablednah.standards.api.combat.Combat.playerBehind(source);
         if (attacker.isPresent()) {
             var refusal = com.sablednah.standards.api.combat.Harm.forbidden(attacker.get(), player);
             // And the place, which is a different question from the pair. Both ends are checked:
@@ -500,13 +525,13 @@ public final class StandardsEvents {
                         Feedback.colored(Lang.get("msg.combat.no_pvp_here")));
             }
             if (refusal.isPresent()) {
-                event.setCanceled(true);
                 // On the action bar, to the attacker. They are mid-swing and not reading chat, and
                 // a swing that silently does nothing reads as lag — so they try again, harder.
                 attacker.get().displayClientMessage(refusal.get(), true);
-                return;
+                return false;
             }
         }
+        return true;
     }
 
     /**
@@ -521,12 +546,13 @@ public final class StandardsEvents {
      * <p>Every entity, not just players: hitting a mob tags the attacker. That used to be a
      * separate normal-priority handler with the same cancelled-later flaw.</p>
      */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    static void onDamageLanding(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            Teleports.onDamaged(player, event.getSource());
+        static boolean onDamageLanding(net.minecraft.world.entity.LivingEntity entity,
+            net.minecraft.world.damagesource.DamageSource source, float amount) {
+        if (entity instanceof ServerPlayer player) {
+            Teleports.onDamaged(player, source);
         }
-        Combatants.onDamage(event.getEntity(), event.getSource());
+        Combatants.onDamage(entity, source);
+        return true;
     }
 
     /**
@@ -537,24 +563,28 @@ public final class StandardsEvents {
      * spends the next ten minutes asking staff why nobody can hear them — in a channel that also
      * does not work.</p>
      */
-    @SubscribeEvent
-    static void onChat(net.neoforged.neoforge.event.ServerChatEvent event) {
-        ServerPlayer player = event.getPlayer();
+    /**
+     * FABRIC LINE: {@code ServerMessageEvents.ALLOW_CHAT_MESSAGE}. Returning false is NeoForge's
+     * {@code setCanceled(true)}; everything else is the same decision in the same order.
+     */
+    static boolean onChat(net.minecraft.network.chat.PlayerChatMessage message, ServerPlayer player,
+            net.minecraft.network.chat.ChatType.Bound params) {
         Afk.onActivity(player);
         var server = player.level().getServer();
-        if (server == null) return;
+        if (server == null) return true;
         // Decoration happens after the mute check below, so a muted player's message is stopped
         // rather than formatted and then thrown away.
-        Mutes.get(server).active(player.getUUID()).ifPresent(mute -> {
-            event.setCanceled(true);
+        var muted = Mutes.get(server).active(player.getUUID());
+        if (muted.isPresent()) {
+            var mute = muted.get();
             long left = mute.remaining(System.currentTimeMillis());
             Feedback.chat(player, mute.permanent()
                     ? Lang.fmt("msg.mod.mute_blocked_perm", "reason", mute.reason())
                     : Lang.fmt("msg.mod.mute_blocked",
                             "duration", com.sablednah.standards.core.Duration.describe(left),
                             "reason", mute.reason()));
-        });
-        if (event.isCanceled()) return;
+            return false;
+        }
 
         // Cancel and broadcast, rather than setMessage. ServerChatEvent.setMessage replaces the
         // message *body* only — vanilla still wraps whatever it is given in its own "<name> %s"
@@ -572,31 +602,28 @@ public final class StandardsEvents {
         //
         // Screened before routing, and for the same reason the mute gate is: a party channel is
         // still somebody talking, and a filter a channel can step around is a suggestion.
-        String raw = event.getRawText();
+        String raw = message.signedContent();
         com.sablednah.standards.api.chat.Screening screening = Chat.screen(player, raw,
                 com.sablednah.standards.api.chat.MessageFilter.CHAT);
         if (screening.blocked()) {
-            event.setCanceled(true);
             screening.reason().ifPresent(player::sendSystemMessage);
-            return;
+            return false;
         }
         if (screening.shadowed()) {
             // The sender's own line, rendered exactly as everyone else would have seen it; nobody
             // else gets it. Not routed — see Screening.shadow — and logged so a moderator can see
             // what was held back.
-            event.setCanceled(true);
             Component line = ChatFormatter.format(player, raw).orElseGet(() -> plainLine(player, raw));
             player.sendSystemMessage(line);
             Standards.LOGGER.info("[chat] (shadowed) {}: {}", player.getName().getString(), raw);
-            return;
+            return false;
         }
         // A router renders the line itself and has no per-viewer hook, so it gets the censored
         // form — the sender included. Only Standards' own delivery below can do better.
         java.util.Optional<String> claimed = Chat.route(player, screening.text(raw));
         if (claimed.isPresent()) {
-            event.setCanceled(true);
             Standards.LOGGER.debug("chat claimed by router '{}'", claimed.get());
-            return;
+            return false;
         }
 
         // /ignore has to filter public chat too, not just /msg — and ServerChatEvent is
@@ -614,21 +641,19 @@ public final class StandardsEvents {
         boolean hiddenFromSomeone = anyoneIgnoring(server, player);
 
         java.util.Optional<Component> formatted = ChatFormatter.format(player, raw);
-        if (formatted.isEmpty() && !hiddenFromSomeone) {
-            // Nothing to add and nobody to hide it from: leave vanilla alone — unless a filter
-            // censored the line and has not already arranged vanilla's delivery of that (through
-            // the client's filter mask). Then the body is rewritten for everyone, which keeps the
-            // line vanilla chat and costs only the per-viewer copy.
-            if (screening.censored() && !screening.isVanillaHandled()) {
-                event.setMessage(Component.literal(screening.text(raw)));
-            }
-            return;
+        // Nothing to add and nobody to hide it from: leave vanilla alone, unless a filter censored
+        // the line and has not already arranged vanilla's delivery of that (through the client's
+        // filter mask). NeoForge rewrites the body in place for that case; FABRIC LINE: the event
+        // can only allow or refuse, so a censored line takes the delivery path below instead,
+        // which already gives each viewer the rendering the filter says is theirs.
+        boolean censorHere = screening.censored() && !screening.isVanillaHandled();
+        if (formatted.isEmpty() && !hiddenFromSomeone && !censorHere) {
+            return true;
         }
-        event.setCanceled(true);
         Component original = formatted.orElseGet(() -> plainLine(player, raw));
         if (!screening.censored()) {
             deliver(server, player, viewer -> original, original);
-            return;
+            return false;
         }
         // Censored: two renderings, and each viewer gets the one the filter says is theirs. The
         // console gets the original, because the log is where a moderator goes afterwards.
@@ -638,6 +663,7 @@ public final class StandardsEvents {
         deliver(server, player,
                 viewer -> screening.textFor(viewer, raw).equals(raw) ? original : censored,
                 original);
+        return false;
     }
 
     /** The undecorated line, used when the only reason to take delivery over was a filter or an ignore. */
@@ -667,19 +693,22 @@ public final class StandardsEvents {
      * on stop, or a single-player world opened twice would try to register a second provider for
      * the same kind and be refused — correctly, but confusingly.</p>
      */
-    @SubscribeEvent
-    static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
+    static void onServerStarted(net.minecraft.server.MinecraftServer server) {
+        // NeoForge gathers permission nodes as the server starts, after the worlds load, which is
+        // what lets the per-kit nodes see the kits. Fabric has no event at that exact point, so it
+        // happens first thing here, before anything below can ask.
+        StandardsPermissions.gather(server);
         if (StandardsConfig.ENABLE_GROUPS.get()) {
-            StandardsGroupProvider.install(event.getServer());
+            StandardsGroupProvider.install(server);
         }
         if (StandardsConfig.PUBLISH_PERMISSION_ROLES.get()) {
-            com.sablednah.standards.neoforge.permissions.PermissionRoles.install(event.getServer());
+            com.sablednah.standards.neoforge.permissions.PermissionRoles.install(server);
         }
         // After the provider, so a kind listed in config already has one to resolve against —
         // though the decorator copes either way, since a mod may register a kind later still.
         GroupTags.install();
-        announcePermissions(event.getServer());
-        com.sablednah.standards.neoforge.permissions.Promotions.announce(event.getServer());
+        announcePermissions(server);
+        com.sablednah.standards.neoforge.permissions.Promotions.announce(server);
     }
 
     /**
@@ -727,10 +756,10 @@ public final class StandardsEvents {
                             .summary());
             return;
         }
-        var active = net.neoforged.neoforge.server.permission.PermissionAPI
+        var active = com.sablednah.standards.platform.PermissionAPI
                 .getActivePermissionHandler();
         Standards.LOGGER.info("Permissions: answered by {} — /rank is not registered."
-                + " Set permissionHandler = \"standards:permissions\" in neoforge-server.toml"
+                + " Set permissions.enabled = true in config/standards-common.toml"
                 + " to use Standards' own groups instead.", active);
     }
 
@@ -744,34 +773,39 @@ public final class StandardsEvents {
      * <p>Cancelled when it fires, or right-clicking a bound block would also place it. A staff
      * member flying around a build with a bound stick is exactly who would notice.</p>
      */
-    @SubscribeEvent
-    static void onPowerToolUse(
-            net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
-        firePowerTool(event, event.getEntity(), event.getHand());
+    static net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> onPowerToolUse(
+            net.minecraft.world.entity.player.Player who, net.minecraft.world.level.Level level,
+            net.minecraft.world.InteractionHand hand) {
+        // 1.21.1: an item use answers with the stack as well as the result.
+        return new net.minecraft.world.InteractionResultHolder<>(firePowerTool(who, hand),
+                who.getItemInHand(hand));
     }
 
-    @SubscribeEvent
-    static void onPowerToolUseOnBlock(
-            net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
-        firePowerTool(event, event.getEntity(), event.getHand());
+    static net.minecraft.world.InteractionResult onPowerToolUseOnBlock(
+            net.minecraft.world.entity.player.Player who, net.minecraft.world.level.Level level,
+            net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) {
+        return firePowerTool(who, hand);
     }
 
-    private static void firePowerTool(net.neoforged.bus.api.Event event,
+    /**
+     * FABRIC LINE: FAIL rather than a cancelled event. A Fabric use-callback that returns anything
+     * but PASS stops the use; FAIL is the one that does nothing else, which is what NeoForge's
+     * cancelled event amounts to. The client fires these too, and answers PASS (no ServerPlayer).
+     */
+    private static net.minecraft.world.InteractionResult firePowerTool(
             net.minecraft.world.entity.player.Player who,
             net.minecraft.world.InteractionHand hand) {
         if (!StandardsConfig.ENABLE_POWERTOOL.get()
                 || hand != net.minecraft.world.InteractionHand.MAIN_HAND
                 || !(who instanceof ServerPlayer player)) {
-            return;
+            return net.minecraft.world.InteractionResult.PASS;
         }
-        if (com.sablednah.standards.neoforge.commands.PowerToolCommand.use(player)
-                && event instanceof net.neoforged.bus.api.ICancellableEvent cancellable) {
-            cancellable.setCanceled(true);
-        }
+        return com.sablednah.standards.neoforge.commands.PowerToolCommand.use(player)
+                ? net.minecraft.world.InteractionResult.FAIL
+                : net.minecraft.world.InteractionResult.PASS;
     }
 
-    @SubscribeEvent
-    static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+    static void onServerStopping(net.minecraft.server.MinecraftServer server) {
         StandardsGroupProvider.uninstall();
         com.sablednah.standards.neoforge.permissions.PermissionRoles.uninstall();
     }
@@ -841,15 +875,9 @@ public final class StandardsEvents {
      * the hidden player did; it is the player's own body giving its position away, which is the
      * thing vanish exists to prevent.</p>
      */
-    @SubscribeEvent
-    static void onProjectileImpact(
-            net.neoforged.neoforge.event.entity.ProjectileImpactEvent event) {
-        if (!StandardsConfig.VANISH_INVULNERABLE.get()) return;
-        if (event.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult hit
-                && hit.getEntity() instanceof ServerPlayer target
-                && Vanish.isVanished(target)) {
-            event.setCanceled(true);
-        }
+    static boolean onProjectileImpact(Object projectile, Object hit) {
+        if (!StandardsConfig.VANISH_INVULNERABLE.get()) return false;
+        return hit instanceof ServerPlayer target && Vanish.isVanished(target);
     }
 
     // --- /back on death ---
@@ -859,9 +887,9 @@ public final class StandardsEvents {
      * that is not granted by default: on a server where death is meant to cost something, handing
      * the way back to the corpse to everyone silently removes the cost.
      */
-    @SubscribeEvent
-    static void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+    static void onDeath(net.minecraft.world.entity.LivingEntity entity,
+            net.minecraft.world.damagesource.DamageSource source) {
+        if (!(entity instanceof ServerPlayer player)) return;
         // A corpse is not in combat, and a respawning player who cannot get home is being
         // punished for having already lost.
         if (StandardsConfig.COMBAT_CLEAR_ON_DEATH.get()) {

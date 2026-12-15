@@ -13,7 +13,7 @@ import com.sablednah.standards.StandardsConfig;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import com.sablednah.standards.neoforge.compat.SavedDataType;
 
 /**
  * Letters waiting to be read.
@@ -57,6 +57,13 @@ public final class Mailbox extends SavedData {
     public static final SavedDataType<Mailbox> TYPE =
             new SavedDataType<>("standards_mail", Mailbox::new, CODEC, null);
 
+    /** 1.21.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,
+                                               net.minecraft.core.HolderLookup.Provider registries) {
+        return TYPE.save(this, tag, registries);
+    }
+
     private final Map<UUID, List<Letter>> boxes = new LinkedHashMap<>();
 
     private Mailbox() {}
@@ -66,7 +73,7 @@ public final class Mailbox extends SavedData {
     }
 
     public static Mailbox get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     /** @return false if the recipient's mailbox is full */

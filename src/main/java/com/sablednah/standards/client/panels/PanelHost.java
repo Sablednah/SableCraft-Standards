@@ -6,8 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import com.sablednah.standards.client.FabricScreenEvent;
 
 import com.sablednah.standards.Standards;
 
@@ -82,7 +81,7 @@ public final class PanelHost {
      * second access transformer. {@code RecipeBookComponent} is public, and so are
      * {@code isVisible()} and {@code updateScreenPosition(...)}.</p>
      */
-    private static net.minecraft.client.gui.screens.recipebook.RecipeBookComponent<?> recipeBook;
+    private static net.minecraft.client.gui.screens.recipebook.RecipeBookComponent recipeBook;
 
     /**
      * Whether somebody <em>else</em> is holding the inventory somewhere of their own choosing.
@@ -105,7 +104,7 @@ public final class PanelHost {
      * which is what {@code PANELS-API.md} §4 is about.</p>
      */
     public static boolean occluded(AbstractContainerScreen<?> screen) {
-        int at = screen.getGuiLeft();
+        int at = screen.leftPos;
         return at != naturalLeft(screen) && at != shiftedLeft(screen) && at != shiftedTo;
     }
 
@@ -120,7 +119,7 @@ public final class PanelHost {
         // Restored to where vanilla wants it *at this moment* rather than to a hardcoded centre:
         // if the recipe book has opened meanwhile, centred is the wrong answer and asking the book
         // is the right one.
-        if (screen.getGuiLeft() == shiftedTo) {
+        if (screen.leftPos == shiftedTo) {
             moveTo(screen, naturalLeft(screen));
         }
         shiftedTo = Integer.MIN_VALUE;
@@ -158,7 +157,7 @@ public final class PanelHost {
     /** Keep vanilla's recipe button with the inventory, wherever the inventory has got to. */
     private static void positionRecipeButton(AbstractContainerScreen<?> screen) {
         if (recipeButton != null) {
-            recipeButton.setX(screen.getGuiLeft() + recipeButtonOffset);
+            recipeButton.setX(screen.leftPos + recipeButtonOffset);
         }
     }
 
@@ -175,8 +174,7 @@ public final class PanelHost {
      * its own {@code Init.Post} handler and refresh there. Moving the layout into the seam moved
      * this with it, and nothing noticed, because a stale pane draws perfectly.</p>
      */
-    @SubscribeEvent
-    static void onInit(ScreenEvent.Init.Post event) {
+    public static void onInit(FabricScreenEvent event) {
         if (!(event.getScreen() instanceof InventoryScreen screen)) {
             return;
         }
@@ -206,8 +204,7 @@ public final class PanelHost {
      * overlapping, every single time the pane opens or the window changes. Layout, then draw, in
      * that order, is the only arrangement where they cannot disagree.</p>
      */
-    @SubscribeEvent
-    static void onLayout(ScreenEvent.Render.Pre event) {
+    public static void onLayout(FabricScreenEvent.Render event) {
         drawn = false;
         if (!(event.getScreen() instanceof InventoryScreen screen)) {
             return;
@@ -265,7 +262,7 @@ public final class PanelHost {
             // Too narrow for vanilla to shift, so we do not either. The pane overlays the margin
             // that is there, clamped — the same fallback the recipe book takes below 379px.
             unshift(container);
-            int room = container.getGuiLeft() - GAP - MARGIN;
+            int room = container.leftPos - GAP - MARGIN;
             if (room < 60) {
                 return;
             }
@@ -277,23 +274,22 @@ public final class PanelHost {
         }
         // Clamped rather than allowed off the left edge, which is what LegendQuest does too — on a
         // window barely over 379px the shift does not buy a full panel's width.
-        x = Math.max(MARGIN, container.getGuiLeft() - width - GAP);
+        x = Math.max(MARGIN, container.leftPos - width - GAP);
         // ⚠ Asked EVERY FRAME and never cached — see InventoryPanel#preferredHeight. A panel's
         // height may depend on what it is showing this instant, so a host that remembered would
         // draw the wrong size the moment a tab or a picker changed, and slide it up against a
         // stale number.
         int wantHeight = safeHeight(showing.panel());
-        height = Math.min(wantHeight > 0 ? wantHeight : container.getYSize(),
+        height = Math.min(wantHeight > 0 ? wantHeight : container.imageHeight,
                 screen.height - V_MARGIN * 2);
         // LegendQuest's rule verbatim: anchor at the inventory's top, slide up only as far as
         // needed, never above the top margin, always leaving one at the bottom.
         y = Math.max(V_MARGIN,
-                Math.min(container.getGuiTop(), screen.height - height - V_MARGIN));
+                Math.min(container.topPos, screen.height - height - V_MARGIN));
         drawn = true;
     }
 
-    @SubscribeEvent
-    static void onRender(ScreenEvent.Render.Post event) {
+    public static void onRender(FabricScreenEvent.Render event) {
         if (!drawn || !(event.getScreen() instanceof InventoryScreen)) {
             return;
         }
@@ -337,8 +333,7 @@ public final class PanelHost {
         }
     }
 
-    @SubscribeEvent
-    static void onClick(ScreenEvent.MouseButtonPressed.Pre event) {
+    public static void onClick(FabricScreenEvent event) {
         if (!drawn || !within(event.getMouseX(), event.getMouseY())) {
             return;
         }
@@ -369,8 +364,7 @@ public final class PanelHost {
      * scrollbar stop dead halfway down, which reads as broken rather than as having an edge. The
      * pane only hears about it if a press landed inside it first — see {@link #pressedInside}.</p>
      */
-    @SubscribeEvent
-    static void onDrag(ScreenEvent.MouseDragged.Pre event) {
+    public static void onDrag(FabricScreenEvent event) {
         if (!drawn || !pressedInside) {
             return;
         }
@@ -402,8 +396,7 @@ public final class PanelHost {
      * <p>Returning a boolean keeps both: a pane that ignores releases still lets every one through,
      * and one with a drop target can stop exactly the release it wanted.</p>
      */
-    @SubscribeEvent
-    static void onRelease(ScreenEvent.MouseButtonReleased.Pre event) {
+    public static void onRelease(FabricScreenEvent event) {
         if (!pressedInside) {
             return;
         }
@@ -423,8 +416,7 @@ public final class PanelHost {
         }
     }
 
-    @SubscribeEvent
-    static void onScroll(ScreenEvent.MouseScrolled.Pre event) {
+    public static void onScroll(FabricScreenEvent event) {
         if (!drawn || !within(event.getMouseX(), event.getMouseY())) {
             return;
         }
@@ -466,9 +458,9 @@ public final class PanelHost {
                     && listener instanceof net.minecraft.client.gui.components.ImageButton button
                     && button.getWidth() == 20 && button.getHeight() == 18) {
                 recipeButton = button;
-                recipeButtonOffset = button.getX() - screen.getGuiLeft();
+                recipeButtonOffset = button.getX() - screen.leftPos;
             } else if (listener
-                    instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookComponent<?> b) {
+                    instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookComponent b) {
                 recipeBook = b;
             }
         }
@@ -483,8 +475,8 @@ public final class PanelHost {
      */
     private static int naturalLeft(AbstractContainerScreen<?> screen) {
         return recipeBook != null
-                ? recipeBook.updateScreenPosition(screen.width, screen.getXSize())
-                : (screen.width - screen.getXSize()) / 2;
+                ? recipeBook.updateScreenPosition(screen.width, screen.imageWidth)
+                : (screen.width - screen.imageWidth) / 2;
     }
 
     /**
@@ -502,7 +494,7 @@ public final class PanelHost {
      */
     private static int shiftedLeft(AbstractContainerScreen<?> screen) {
         return screen.width >= 379
-                ? 177 + (screen.width - screen.getXSize() - 200) / 2
+                ? 177 + (screen.width - screen.imageWidth - 200) / 2
                 : naturalLeft(screen);
     }
 

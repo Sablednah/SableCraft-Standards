@@ -1,36 +1,34 @@
 package com.sablednah.standards.neoforge;
 
-import java.util.function.Supplier;
-
 import com.sablednah.standards.Standards;
 
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 /** Attachment registration. One attachment: the player's switches and their trail home. */
 public final class StandardsAttachments {
 
-    private static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
-            DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, Standards.MODID);
+    /**
+     * FABRIC LINE: Fabric's Data Attachment API, the same three promises as NeoForge's builder:
+     * created on first ask, saved with the player, and carried across death (which is the whole
+     * point of {@code /back}). Saved under {@code fabric:attachments} rather than NeoForge's
+     * key, so a world moved between loaders starts players' switches and trail afresh.
+     */
+    public static final AttachmentType<PlayerState> STATE = AttachmentRegistry.create(
+            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "state"),
+            builder -> builder
+                    .initializer(PlayerState::new)
+                    .persistent(PlayerState.MAP_CODEC.codec())
+                    .copyOnDeath());
 
-    public static final Supplier<AttachmentType<PlayerState>> STATE =
-            ATTACHMENTS.register("state", () -> AttachmentType
-                    .builder(PlayerState::new)
-                    .serialize(PlayerState.MAP_CODEC)
-                    // Survives death, which is what makes /back worth having.
-                    .copyOnDeath()
-                    .build());
-
-    /** The state for a player, creating the default on first touch. */
     public static PlayerState of(ServerPlayer player) {
-        return player.getData(STATE);
+        return player.getAttachedOrCreate(STATE);
     }
 
-    public static void register(IEventBus modEventBus) {
-        ATTACHMENTS.register(modEventBus);
+    /** Touch the class so {@link #STATE} registers during mod initialisation, not on first use. */
+    public static void register() {
     }
 
     private StandardsAttachments() {}

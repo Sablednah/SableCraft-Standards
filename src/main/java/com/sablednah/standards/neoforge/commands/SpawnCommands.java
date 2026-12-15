@@ -78,15 +78,13 @@ public final class SpawnCommands {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         MinecraftServer server = ctx.getSource().getServer();
 
-        // A player's own respawn point lives behind RespawnConfig in 1.21.11, not on the player
-        // directly — and it is null until they have actually slept or set an anchor.
-        Optional<Waypoint> bed = Optional.ofNullable(player.getRespawnConfig())
-                .map(ServerPlayer.RespawnConfig::respawnData)
-                .map(data -> new Waypoint(data.globalPos().dimension(),
-                        data.globalPos().pos().getX() + 0.5D,
-                        data.globalPos().pos().getY(),
-                        data.globalPos().pos().getZ() + 0.5D,
-                        data.yaw(), data.pitch()))
+        // On 1.21.1 a player's own respawn point is three loose fields on the player (1.21.11 folds
+        // them into RespawnConfig). The position is null until they have actually slept or set an
+        // anchor. There is no stored pitch on this line, so the player arrives looking level.
+        Optional<Waypoint> bed = Optional.ofNullable(player.getRespawnPosition())
+                .map(pos -> new Waypoint(player.getRespawnDimension(),
+                        pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D,
+                        player.getRespawnAngle(), 0.0F))
                 .filter(w -> w.level(server) != null);
         if (bed.isEmpty()) {
             Feedback.chat(player, Lang.get("msg.spawn.no_bed"));
@@ -102,12 +100,12 @@ public final class SpawnCommands {
 
     /** The world's own spawn, for a server that never ran /setspawn. */
     private static Waypoint worldSpawn(MinecraftServer server) {
-        LevelData.RespawnData data = server.overworld().getRespawnData();
-        BlockPos pos = data.globalPos().pos();
-        ServerLevel level = server.getLevel(data.globalPos().dimension());
-        return new Waypoint(
-                level != null ? level.dimension() : server.overworld().dimension(),
-                pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, data.yaw(), data.pitch());
+        // 1.21.1: the world spawn is the overworld's shared spawn (1.21.11 moves it behind
+        // LevelData.RespawnData, which can name another dimension). No pitch on this line.
+        ServerLevel level = server.overworld();
+        BlockPos pos = level.getSharedSpawnPos();
+        return new Waypoint(level.dimension(),
+                pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, level.getSharedSpawnAngle(), 0.0F);
     }
 
     private SpawnCommands() {}

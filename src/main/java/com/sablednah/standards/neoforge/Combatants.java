@@ -7,7 +7,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
-import net.neoforged.neoforge.common.NeoForge;
 
 import com.sablednah.standards.Standards;
 import com.sablednah.standards.StandardsConfig;
@@ -80,7 +79,7 @@ public final class Combatants {
     private static void apply(ServerPlayer player, CombatKind kind, String source) {
         int seconds = Combat.secondsFor(kind);
         CombatTagEvent event = new CombatTagEvent(player, kind, source, seconds);
-        if (NeoForge.EVENT_BUS.post(event).isCanceled() || event.getSeconds() <= 0) {
+        if (event.post().isCanceled() || event.getSeconds() <= 0) {
             return;
         }
         Combat.tag(player, event.getKind(), event.getSource(), event.getSeconds())

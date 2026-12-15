@@ -6,10 +6,19 @@
   "mixins": [
     "ServerPlayerVanishMixin",
     "LivingEntityVanishMixin",
-    "ServerLevelFireMixin",
-    "FireBlockMixin"
+    "FireBlockMixin",
+    "fabric.CommandsMixin",
+    "fabric.ServerPlayerGameModeMixin",
+    "fabric.MobTargetMixin",
+    "fabric.StartAttackingMixin",
+    "fabric.ItemEntityPickupMixin",
+    "fabric.ProjectileHitMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "client": [
+    "fabric.ContainerForegroundMixin",
+    "fabric.ContainerDragMixin"
+  ]
 }

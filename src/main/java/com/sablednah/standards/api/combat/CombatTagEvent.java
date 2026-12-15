@@ -1,8 +1,10 @@
 package com.sablednah.standards.api.combat;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.Event;
-import net.neoforged.bus.api.ICancellableEvent;
+import java.util.function.Consumer;
+
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 
 /**
  * Fired before a combat tag lands, so somebody closer to the truth can change it.
@@ -30,7 +32,35 @@ import net.neoforged.bus.api.ICancellableEvent;
  * <p>Cancelling it means <b>no tag at all</b> — for an arena plugin, a duel that should not lock
  * anybody out of anything, or a damage type a server has decided is not combat.</p>
  */
-public class CombatTagEvent extends Event implements ICancellableEvent {
+public class CombatTagEvent {
+    /**
+     * FABRIC LINE: listen here. On NeoForge this class is posted on {@code NeoForge.EVENT_BUS};
+     * Fabric has no bus, so it carries its own event, and every listener sees the same instance
+     * in registration order, exactly as on the bus.
+     */
+    public static final Event<Consumer<CombatTagEvent>> EVENT = EventFactory.createArrayBacked(
+            Consumer.class, listeners -> event -> {
+                for (Consumer<CombatTagEvent> listener : listeners) {
+                    listener.accept(event);
+                }
+            });
+
+    /** Hand this to every listener, then return it so the caller can read what they changed. */
+    public CombatTagEvent post() {
+        EVENT.invoker().accept(this);
+        return this;
+    }
+
+    private boolean canceled;
+
+    public boolean isCanceled() {
+        return canceled;
+    }
+
+    public void setCanceled(boolean canceled) {
+        this.canceled = canceled;
+    }
+
 
     private final ServerPlayer player;
     private final String source;

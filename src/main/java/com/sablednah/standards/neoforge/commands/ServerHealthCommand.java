@@ -75,7 +75,7 @@ public final class ServerHealthCommand {
             }
             if (count > 0) {
                 sb.append("\n").append(Lang.fmt("msg.gc.dimension",
-                        "dimension", level.dimension().identifier().getPath(),
+                        "dimension", level.dimension().location().getPath(),
                         "entities", count,
                         "chunks", level.getChunkSource().getLoadedChunksCount()));
             }

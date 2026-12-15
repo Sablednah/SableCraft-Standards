@@ -120,7 +120,7 @@ public final class InfoCommands {
         String playtime = none;
         String world = none;
         if (player != null && server != null) {
-            world = player.level().dimension().identifier().getPath();
+            world = player.level().dimension().location().getPath();
             var data = com.sablednah.standards.neoforge.StandardsData.get(server);
             long minutes = data.playedMinutes(player.getUUID());
             playtime = minutes <= 0 ? Lang.get("msg.playtime.none")

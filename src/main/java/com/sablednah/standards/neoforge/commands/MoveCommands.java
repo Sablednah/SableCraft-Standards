@@ -111,7 +111,7 @@ public final class MoveCommands {
                     ? Lang.get("msg.tp.back_list_death") : "";
             Feedback.chat(player, Lang.fmt("msg.tp.back_list_row",
                     "n", i + 1,
-                    "world", w.dimension().identifier().getPath(),
+                    "world", w.dimension().location().getPath(),
                     "x", (int) Math.floor(w.x()),
                     "y", (int) Math.floor(w.y()),
                     "z", (int) Math.floor(w.z()),
@@ -146,7 +146,7 @@ public final class MoveCommands {
      */
     private static int top(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos from = player.blockPosition();
 
         int ceiling = ceilingFor(level);
@@ -158,7 +158,7 @@ public final class MoveCommands {
                 // nonsense in the Nether — where hitting it is the common case rather than the
                 // exception. The roof is the bedrock slab immediately under the logical ceiling,
                 // so anything in the last few blocks of it is the world, not a player.
-                boolean worldRoof = isWorldEdge(candidate.getY(), level.getMinY(), ceiling,
+                boolean worldRoof = isWorldEdge(candidate.getY(), level.getMinBuildHeight(), ceiling,
                         level.dimensionType().hasCeiling());
                 Feedback.chat(player, worldRoof
                         ? Lang.get("msg.tp.top_ceiling")
@@ -220,7 +220,7 @@ public final class MoveCommands {
 
     /** Nothing solid anywhere beneath this column. */
     private static boolean overVoid(ServerLevel level, BlockPos from) {
-        for (int y = from.getY() - 1; y >= level.getMinY(); y--) {
+        for (int y = from.getY() - 1; y >= level.getMinBuildHeight(); y--) {
             BlockPos below = new BlockPos(from.getX(), y, from.getZ());
             if (!level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
                 return false;
@@ -253,7 +253,7 @@ public final class MoveCommands {
 
     /** The highest Y {@code /top} may land on in this world. See {@link #top}. */
     private static int ceilingFor(ServerLevel level) {
-        return highestStandableY(level.getMinY(), level.getMaxY(),
+        return highestStandableY(level.getMinBuildHeight(), level.getMaxBuildHeight() - 1,
                 level.dimensionType().logicalHeight());
     }
 
@@ -282,18 +282,18 @@ public final class MoveCommands {
      */
     private static int bottom(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos from = player.blockPosition();
 
         // The same barrier rule as /top, for the same reason: a bedrock vault with air inside is
         // reachable from above, and "/bottom into somebody's base" is the identical hole.
         boolean stranded = stranded(level, from);
-        for (int y = from.getY() - 1; y >= level.getMinY(); y--) {
+        for (int y = from.getY() - 1; y >= level.getMinBuildHeight(); y--) {
             BlockPos candidate = new BlockPos(from.getX(), y, from.getZ());
             if (!stranded && isBarrier(level.getBlockState(candidate))) {
                 // Standing on the world floor and asking to go down hits bedrock on the first
                 // step, and calling that somebody's protection is nonsense. Same rule as /top.
-                boolean worldFloor = isWorldEdge(candidate.getY(), level.getMinY(),
+                boolean worldFloor = isWorldEdge(candidate.getY(), level.getMinBuildHeight(),
                         ceilingFor(level), level.dimensionType().hasCeiling());
                 Feedback.chat(player, worldFloor
                         ? Lang.get("msg.tp.bottom_already")
@@ -320,7 +320,7 @@ public final class MoveCommands {
      */
     private static int jump(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
 
         HitResult hit = player.pick(JUMP_RANGE, 0.0F, false);
         if (hit.getType() != HitResult.Type.BLOCK) {

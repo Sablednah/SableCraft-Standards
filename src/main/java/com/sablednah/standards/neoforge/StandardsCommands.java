@@ -414,7 +414,7 @@ public final class StandardsCommands {
      * Everything from the mute gate to the router seam only truly runs when somebody types, and
      * RCON cannot make somebody type.</p>
      *
-     * <p>So this posts a genuine {@link net.neoforged.neoforge.event.ServerChatEvent} on the real
+     * <p>So this posts a genuine {@code ServerChatEvent} (on this line, Fabric's chat event) on the real
      * bus. AFK clearing, the mute gate, router offers, decoration and delivery all run exactly as
      * they would for a typed line; only vanilla's packet decode is skipped. Borrowed from the
      * LegendQuest session, which built the same harness to test the router from RCON.</p>
@@ -432,9 +432,14 @@ public final class StandardsCommands {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         String message = StringArgumentType.getString(ctx, "message");
 
-        var event = new net.neoforged.neoforge.event.ServerChatEvent(
-                player, message, Feedback.colored(message));
-        boolean cancelled = net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event).isCanceled();
+        // FABRIC LINE: the chat event's own invoker, so every listener gets its say (ours and any
+        // other mod's), exactly as posting NeoForge's ServerChatEvent does.
+        boolean cancelled = !net.fabricmc.fabric.api.message.v1.ServerMessageEvents.ALLOW_CHAT_MESSAGE
+                .invoker().allowChatMessage(
+                        net.minecraft.network.chat.PlayerChatMessage.unsigned(player.getUUID(), message),
+                        player,
+                        net.minecraft.network.chat.ChatType.bind(
+                                net.minecraft.network.chat.ChatType.CHAT, player));
 
         Feedback.reply(ctx.getSource(), Lang.fmt("msg.admin.testchat",
                 "result", Lang.get(cancelled ? "msg.admin.testchat_stopped"
@@ -466,7 +471,7 @@ public final class StandardsCommands {
      * know. "Which kit nodes do I actually have" is a question only the server can answer.</p>
      */
     private static int listNodes(CommandContext<CommandSourceStack> ctx) {
-        var registered = net.neoforged.neoforge.server.permission.PermissionAPI
+        var registered = com.sablednah.standards.platform.PermissionAPI
                 .getRegisteredNodes().stream()
                 .map(node -> node.getNodeName())
                 .filter(name -> name.startsWith(Standards.MODID + "."))
@@ -493,7 +498,7 @@ public final class StandardsCommands {
      * else's mod printed twenty minutes ago.</p>
      */
     private static int permissionInfo(CommandContext<CommandSourceStack> ctx) {
-        var active = net.neoforged.neoforge.server.permission.PermissionAPI
+        var active = com.sablednah.standards.platform.PermissionAPI
                 .getActivePermissionHandler();
         if (com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler.isActive()) {
             int groups = com.sablednah.standards.neoforge.permissions.PermissionStore

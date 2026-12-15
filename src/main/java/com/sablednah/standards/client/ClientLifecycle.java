@@ -1,7 +1,5 @@
 package com.sablednah.standards.client;
 
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 
 /**
  * Forget what the last server said.
@@ -13,8 +11,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
  */
 public final class ClientLifecycle {
 
-    @SubscribeEvent
-    static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+    static void onLogout() {
         ClientCapabilities.clear();
         // The client outlives the world. A pane left open at quit-to-title would otherwise be
         // marked open in the next world too, holding the inventory's left side for nobody.
@@ -27,8 +24,7 @@ public final class ClientLifecycle {
      * <p>Belt and braces with the logout clear: a disconnect that never fires {@code LoggingOut} —
      * a crash, a kicked connection — would otherwise carry the old set into the next server.</p>
      */
-    @SubscribeEvent
-    static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
+    static void onLogin() {
         ClientCapabilities.clear();
     }
 
