@@ -54,12 +54,74 @@ public final class Vanish {
      */
     public static void install() {
         VanishGate.setSeeThroughCheck((subject, viewerId) -> {
+            // What this viewer's tab list was last told, when we have told it anything: the body
+            // must follow the tab list, never lead it. A client sent a player's spawn before that
+            // player's tab entry drops the spawn ("added prior to sending player info"), and the
+            // tracker, believing it paired them, never sends it again. See TOLD.
+            Boolean told = TOLD.get(viewerId);
+            if (told != null) return told;
             MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
             if (server == null) return true;
             ServerPlayer viewer = server.getPlayerList().getPlayer(viewerId);
-            return viewer == null
-                    || StandardsPermissions.has(viewer, StandardsPermissions.VANISH_SEE);
+            return viewer == null || canSee(viewer);
         });
+    }
+
+    /**
+     * What each online viewer's tab list currently says about vanished players: {@code true} if it
+     * lists them (staff), {@code false} if we removed them. Server thread only.
+     *
+     * <p>⚠ <b>The tab list is not re-evaluated by anything but us.</b> The body is: the tracker asks
+     * {@code broadcastToPlayer} every pass, so it follows a permission change within a tick. The
+     * tab list is told once — vanilla sends every newcomer the whole list, vanished players
+     * included, and our removal used to be sent only at the moment of vanishing, to whoever was
+     * online then. So a player joining after an admin vanished saw the admin listed, on every line
+     * since vanish shipped, and a moderator de-opped mid-vanish kept seeing them too. Found on
+     * 2026-12-14 by a two-player test on the Fabric port; the self-test has no clients and every
+     * earlier hand test vanished somebody after everyone was already online.</p>
+     *
+     * <p>So now: {@link #onLogin} corrects a newcomer's list, and {@link #tick} notices a viewer
+     * whose permission moved and corrects theirs. Polled rather than notified, like
+     * {@code Capabilities}, because a permission can change from op/deop, {@code /rank}, LuckPerms
+     * or anything else, and only a poll hears all of them. Emptied whenever nobody is vanished, so
+     * it costs nothing on a server that never uses the feature.</p>
+     */
+    private static final java.util.Map<UUID, Boolean> TOLD = new java.util.HashMap<>();
+
+    private static boolean canSee(ServerPlayer viewer) {
+        return StandardsPermissions.has(viewer, StandardsPermissions.VANISH_SEE);
+    }
+
+    /**
+     * Correct the tab list of any viewer whose right to see vanished players changed since we
+     * last told them. Half-second cadence, from the same tick as {@code Capabilities}.
+     */
+    static void tick(MinecraftServer server) {
+        if (!VanishGate.anyVanished()) {
+            TOLD.clear();
+            return;
+        }
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+            boolean sees = canSee(viewer);
+            Boolean told = TOLD.put(viewer.getUUID(), sees);
+            if (told == null || told == sees) {
+                continue; // first sight was already handled by whoever recorded it, or no change
+            }
+            if (sees) {
+                showVanishedTo(viewer);
+            } else {
+                hideVanishedFrom(viewer);
+            }
+        }
+    }
+
+    /** For the self-test: record what a viewer was told, as onLogin and tick do. */
+    static void recordTold(UUID viewer, Boolean sees) {
+        if (sees == null) {
+            TOLD.remove(viewer);
+        } else {
+            TOLD.put(viewer, sees);
+        }
     }
 
     public static boolean isVanished(ServerPlayer player) {
@@ -78,10 +140,22 @@ public final class Vanish {
             VanishGate.hold(player.getUUID(), COMMAND_KEY, true);
             hideFromEveryone(player);
         }
+        // ...and the other direction, which is the one that was missing: vanilla has just sent
+        // this newcomer the whole tab list, vanished players included. Every loader's login event
+        // fires after that packet (NeoForge's firePlayerLoggedIn and Fabric's JOIN are both at the
+        // end of placeNewPlayer), so a removal sent here lands second and wins.
+        if (VanishGate.anyVanished()) {
+            boolean sees = canSee(player);
+            TOLD.put(player.getUUID(), sees);
+            if (!sees) {
+                hideVanishedFrom(player);
+            }
+        }
     }
 
     static void onLogout(ServerPlayer player) {
         Capabilities.forget(player);
+        TOLD.remove(player.getUUID());
         // Every hold, not just ours. The live map is rebuilt on login from the saved flag, and a
         // foreign hold left behind would hide a player nobody is holding any more — the same
         // reasoning that makes /f bypass and the teleport warmups die with the session.
@@ -191,14 +265,46 @@ public final class Vanish {
         MinecraftServer server = player.level().getServer();
         if (server == null) return;
         for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
-            if (viewer == player || StandardsPermissions.has(viewer, StandardsPermissions.VANISH_SEE)) {
+            if (viewer == player) {
                 continue;
             }
-            viewer.connection.send(new ClientboundRemoveEntitiesPacket(player.getId()));
-            // The tab list is a separate system from entity tracking — a player removed from the
-            // world but still listed is the giveaway that gives every half-built vanish away.
-            viewer.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(player.getUUID())));
+            boolean sees = canSee(viewer);
+            TOLD.put(viewer.getUUID(), sees);
+            if (sees) {
+                continue;
+            }
+            unlist(viewer, player);
         }
+    }
+
+    /** Take every vanished player out of one viewer's world and tab list. */
+    private static void hideVanishedFrom(ServerPlayer viewer) {
+        for (ServerPlayer other : viewer.level().getServer().getPlayerList().getPlayers()) {
+            if (other != viewer && VanishGate.isVanished(other.getUUID())) {
+                unlist(viewer, other);
+            }
+        }
+    }
+
+    /**
+     * Put every vanished player back in one viewer's tab list — a viewer who has just become
+     * staff. The body follows on the next tracking pass, because {@link #TOLD} now says yes, and
+     * strictly after this packet, which is the order the client needs.
+     */
+    private static void showVanishedTo(ServerPlayer viewer) {
+        for (ServerPlayer other : viewer.level().getServer().getPlayerList().getPlayers()) {
+            if (other != viewer && VanishGate.isVanished(other.getUUID())) {
+                viewer.connection.send(net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
+                        .createPlayerInitializing(List.of(other)));
+            }
+        }
+    }
+
+    private static void unlist(ServerPlayer viewer, ServerPlayer hidden) {
+        viewer.connection.send(new ClientboundRemoveEntitiesPacket(hidden.getId()));
+        // The tab list is a separate system from entity tracking — a player removed from the
+        // world but still listed is the giveaway that gives every half-built vanish away.
+        viewer.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(hidden.getUUID())));
     }
 
     private static void showToEveryone(ServerPlayer player) {
