@@ -166,10 +166,12 @@ Asked by StoryTeller before it claimed any of it, which is the right question an
 | does not hoover up items | **yes**, unless `vanishPickup` — and since 1.13.4 that includes arrows and tridents that were shot, which are not items and fire no pickup event |
 | **not targeted by mobs** | **yes, since 2026-09-07** — it was *not* covered before the question |
 | existing hunters lose you | **yes** — targets pointing at you are cleared as you vanish |
+| left out of `/list` and the server list's player count | **no** — vanilla's, and nothing here touches them |
+| does not collect XP orbs | **no** — orbs go through their own pickup, which nothing here stops |
 | still solid against blocks | **yes** — vanish never touches collision with the world |
 | still subject to gravity | **yes** — and this is why possession uses vanish rather than spectator |
 
-The targeting fix is a `LivingChangeTargetEvent` listener rather than a third mixin: `CLAUDE.md`
+The targeting fix is a `LivingChangeTargetEvent` listener rather than another mixin: `CLAUDE.md`
 treats every mixin as a version-fragile surface needing justification, and NeoForge fires this event
 precisely so nobody has to inject into targeting goals. `vanishTargeted` turns it off.
 
