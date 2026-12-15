@@ -267,7 +267,8 @@ public final class ActionBar {
     private static void toggle(String id) {
         expanded = id.equals(expanded) ? null : id;
         CHILDREN.clear();
-        var screen = net.minecraft.client.Minecraft.getInstance().screen;
+        // 26.2: Minecraft.screen moved to Minecraft.gui.screen(). See CROSS-VERSION.md.
+        var screen = net.minecraft.client.Minecraft.getInstance().gui.screen();
         AbstractContainerScreen<?> host = host(screen);
         if (host != null) {
             position(host);
@@ -379,7 +380,7 @@ public final class ActionBar {
      * re-initialised on every version, and a bar that has slid under the inventory is worse than
      * no bar. It is arithmetic on a handful of buttons; the cost is not measurable.</p>
      *
-     * <p>⚠ The container's {@code Render.Foreground}, NOT {@code ScreenEvent.Render.Post}. The GUI draws in strata now, and
+     * <p>⚠ {@code Render.Foreground}, NOT {@code Render.Post}. The GUI draws in strata now, and
      * tooltips are deferred to a stratum of their own at the end of the screen's render; Post fires
      * after that, so everything drawn here landed ON TOP of every tooltip — a lower row's icons over
      * the row above's tooltip, and over item tooltips from the inventory. Foreground fires after
@@ -408,9 +409,6 @@ public final class ActionBar {
 
     private static void draw(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics) {
         position(screen);
-        // 26.x reworked GUI rendering: GuiGraphics became GuiGraphicsExtractor, renderItem became
-        // item, renderItemDecorations became itemDecorations, and drawString became text. Recorded
-        // in CROSS-VERSION.md — the first divergence here that is genuinely about drawing.
         renderChildren(graphics);
         for (Entry entry : DRAWN) {
             ItemStack icon = iconFor(entry.action());

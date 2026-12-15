@@ -1464,15 +1464,16 @@ public final class SelfTest {
         }
     }
 
-    // The version-specific spellings (spawn reason, TargetFinder, the monster.zombie package), kept
-    // together so the 1.21.1 and 1.21.11 copies differ here and nowhere else.
+    // The version-specific spellings (spawn reason, TargetFinder, the monster.zombie package, and
+    // from 26.2 EntityTypes rather than EntityType), kept together so the lines differ here and
+    // nowhere else.
     private static final java.util.function.Function<net.minecraft.server.level.ServerLevel,
             net.minecraft.world.entity.monster.zombie.Zombie> ZOMBIE_CREATE =
-            level -> net.minecraft.world.entity.EntityType.ZOMBIE.create(level,
+            level -> net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level,
                     net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
     private static final java.util.function.Function<net.minecraft.server.level.ServerLevel,
             net.minecraft.world.entity.monster.piglin.Piglin> PIGLIN_CREATE =
-            level -> net.minecraft.world.entity.EntityType.PIGLIN.create(level,
+            level -> net.minecraft.world.entity.EntityTypes.PIGLIN.create(level,
                     net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
     private static final java.util.function.Function<net.minecraft.world.entity.LivingEntity,
             net.minecraft.world.entity.ai.behavior.BehaviorControl<
