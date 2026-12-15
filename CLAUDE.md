@@ -927,6 +927,39 @@ wrong half.
   that is not there. `./gradlew :createMinecraftArtifacts --rerun-tasks --info` prints the real
   error — `NoSuchFileException` on the cfg — where the ordinary build prints only exit code 1.
 
+## Announce every release, straight after publishing it
+
+The owner's standing instruction (2026-11-27), for **Standards, Factions and Diorama**: once the
+GitHub release is published and the CurseForge upload log has been read, announce it. Do not ask
+each time.
+
+```bash
+gh workflow run announce.yml -R Sablednah/release-announcer \
+   -f repo=Sablednah/<SableCraft-Standards|Factions-ReForged|Diorama> -f tag=<the tag just released> -f dry_run=false
+gh run list -R Sablednah/release-announcer --limit 1     # then read the run's log, not just its colour
+```
+
+`../Release-Announcer` posts each release to Bluesky, Mastodon, Tumblr, the SableCraft Facebook
+Page, Instagram and Threads, and opens a Ko-fi paste issue. Every key is a GitHub Actions secret
+there, so it only ever runs as a workflow, never from this machine.
+
+- **Why by hand, when it has a schedule:** the schedule says every half hour and GitHub ran it every
+  5 to 12 hours (measured 2026-11-22 to 25). Left alone, a release is announced the next morning.
+- ⚠ **Pass only the tag you just released.** A network already posted is skipped, so repeating the
+  same tag is harmless. A wrong or old tag is not: it announces that release, publicly, on six
+  networks.
+- **One run per repo.** Standards and Factions released together are two runs.
+- **`<!-- announce: custom headline -->` in the release notes replaces the headline**, on a hand run
+  and a scheduled one alike.
+- ⚠ **A hand run overrides every "stay quiet" signal** (read in `announce.py`'s `cmd_post`, not
+  assumed). `<!-- announce: skip -->` and the pre-release flag only stop the *schedule*; naming the
+  tag by hand announces it anyway, with the default headline. So a release meant to be quiet gets
+  the marker **and no command**. This is the one case where the step is skipped, and it is the
+  owner's call, not ours.
+- ⚠ **A network that failed leaves the run green.** One network failing must not stop the others,
+  so the run finishes and exits 0. Read the log for `FAILED`; each network prints `posted: <url>`,
+  `done earlier` or `FAILED (n/3)`. Rerun the same command and only the missing ones are tried.
+
 ## Status lines rot, and they rot quietly
 
 `README.md` claimed the groups and claims seams were "designed, not built" two days after they
