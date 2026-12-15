@@ -18,7 +18,7 @@ import net.minecraft.world.level.GameType;
 import com.sablednah.standards.platform.FabricHooks;
 import com.sablednah.standards.platform.Platform;
 
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.Event;
@@ -71,7 +71,7 @@ public final class StandardsEvents {
         ServerPlayerEvents.LEAVE.register(StandardsEvents::onLogout);
         ServerPlayerEvents.COPY_FROM.register(StandardsEvents::onClone);
         ServerPlayerEvents.AFTER_RESPAWN.register(StandardsEvents::onRespawn);
-        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(
+        ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
                 StandardsEvents::onChangedDimension);
 
         Event<ServerLivingEntityEvents.AllowDamage> damage = ServerLivingEntityEvents.ALLOW_DAMAGE;
@@ -110,6 +110,10 @@ public final class StandardsEvents {
 
     static void onServerStarting(net.minecraft.server.MinecraftServer server) {
         Platform.server(server);
+        // Before anything reads saved data. 26.1 moved every store into a namespaced folder, so a
+        // world upgraded from 1.21.11 would otherwise find no file, make an empty one, and lose
+        // every home on the server without a single error.
+        SaveMigration.run(server);
         // messages.yml: written with the full catalogue on first run, merged thereafter.
         Lang.load();
     }
@@ -527,7 +531,7 @@ public final class StandardsEvents {
             if (refusal.isPresent()) {
                 // On the action bar, to the attacker. They are mid-swing and not reading chat, and
                 // a swing that silently does nothing reads as lag — so they try again, harder.
-                attacker.get().displayClientMessage(refusal.get(), true);
+                Feedback.actionBar(attacker.get(), refusal.get());
                 return false;
             }
         }
@@ -707,6 +711,10 @@ public final class StandardsEvents {
         // After the provider, so a kind listed in config already has one to resolve against —
         // though the decorator copes either way, since a mod may register a kind later still.
         GroupTags.install();
+
+        // Say out loud what came off disk, so a save migration that went wrong is visible on the
+        // first boot rather than the first player to notice their home is gone.
+        Standards.LOGGER.info("Standards: loaded {}.", StandardsData.get(server).summary());
         announcePermissions(server);
         com.sablednah.standards.neoforge.permissions.Promotions.announce(server);
     }

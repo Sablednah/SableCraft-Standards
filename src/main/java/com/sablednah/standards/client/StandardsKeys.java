@@ -6,7 +6,7 @@ import java.util.List;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 
 import com.sablednah.standards.Standards;
 
@@ -55,7 +55,7 @@ public final class StandardsKeys {
     private static void add(String name, String actionId) {
         // UNKNOWN = unbound. See the class note: a mod claiming keys on install starts conflicts.
         KeyMapping key = new KeyMapping(name, InputConstants.UNKNOWN.getValue(), CATEGORY);
-        KeyBindingHelper.registerKeyBinding(key);
+        KeyMappingHelper.registerKeyMapping(key);
         BOUND.add(new Bound(key, actionId));
     }
 

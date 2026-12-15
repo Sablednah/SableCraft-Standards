@@ -10,7 +10,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /**
@@ -39,7 +39,7 @@ public class StandardsClient implements ClientModInitializer {
 
         FabricHooks.containerForeground = (screen, graphics, mouseX, mouseY) ->
                 ActionBar.onRender(FabricScreenEvent.render((AbstractContainerScreen<?>) screen,
-                        (GuiGraphics) graphics, mouseX, mouseY));
+                        (GuiGraphicsExtractor) graphics, mouseX, mouseY));
 
         // NeoForge's ScreenEvent family. Fabric's per-screen events are reset whenever a screen is
         // (re)initialised, so they are registered from AFTER_INIT each time: the documented
@@ -51,9 +51,9 @@ public class StandardsClient implements ClientModInitializer {
             ActionBar.onScreenInit(FabricScreenEvent.init(screen));
             PanelHost.onInit(FabricScreenEvent.init(screen));
 
-            ScreenEvents.beforeRender(screen).register((s, graphics, mouseX, mouseY, partial) ->
+            ScreenEvents.beforeExtract(screen).register((s, graphics, mouseX, mouseY, partial) ->
                     PanelHost.onLayout(FabricScreenEvent.render(s, graphics, mouseX, mouseY)));
-            ScreenEvents.afterRender(screen).register((s, graphics, mouseX, mouseY, partial) ->
+            ScreenEvents.afterExtract(screen).register((s, graphics, mouseX, mouseY, partial) ->
                     PanelHost.onRender(FabricScreenEvent.render(s, graphics, mouseX, mouseY)));
 
             ScreenMouseEvents.allowMouseClick(screen).register((s, click) -> {

@@ -3,7 +3,7 @@ package com.sablednah.standards.client;
 import java.util.List;
 
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -49,12 +49,12 @@ public final class FabricScreenEvent {
     }
 
     /** {@code ScreenEvent.Render.Pre/Post}, and {@code ContainerScreenEvent.Render.Foreground}. */
-    public static Render render(Screen screen, GuiGraphics graphics, int mouseX, int mouseY) {
+    public static Render render(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         return new Render(screen, graphics, mouseX, mouseY);
     }
 
     /** A render pass: NeoForge's render events give the mouse in whole pixels, its input events do not. */
-    public record Render(Screen getScreen, GuiGraphics getGuiGraphics, int getMouseX, int getMouseY) {
+    public record Render(Screen getScreen, GuiGraphicsExtractor getGuiGraphics, int getMouseX, int getMouseY) {
         /** Only asked of a container's foreground, where it always is one. */
         public AbstractContainerScreen<?> getContainerScreen() {
             return (AbstractContainerScreen<?>) getScreen;
@@ -122,7 +122,7 @@ public final class FabricScreenEvent {
 
     /** {@code Init.Post.addListener}: Fabric's button list registers it as drawn and clickable. */
     public void addListener(net.minecraft.client.gui.components.AbstractWidget widget) {
-        Screens.getButtons(screen).add(widget);
+        Screens.getWidgets(screen).add(widget);
     }
 
     @SuppressWarnings("unchecked")

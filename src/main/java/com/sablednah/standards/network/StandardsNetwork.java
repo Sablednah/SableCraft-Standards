@@ -34,7 +34,7 @@ public final class StandardsNetwork {
      * {@code Net.sendIfAble} asks before every send exactly as on NeoForge.
      */
     public static void register() {
-        PayloadTypeRegistry.playS2C().register(CapabilitiesPayload.TYPE, CapabilitiesPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CapabilitiesPayload.TYPE, CapabilitiesPayload.CODEC);
     }
 
     private StandardsNetwork() {}

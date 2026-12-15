@@ -90,8 +90,16 @@ public final class PermissionStore extends SavedData {
     private static final Codec<PermissionStore> CODEC =
             Snapshot.CODEC.xmap(PermissionStore::new, PermissionStore::snapshot);
 
+    /**
+     * 26.1 made the id an {@link net.minecraft.resources.Identifier} rather than a string, and the
+     * namespace is a real folder: this lands at {@code data/standards/permissions.dat}. See
+     * {@link SaveMigration} — a world upgraded from 1.21.11 has the flat name and would otherwise
+     * look like a server nobody had configured.
+     */
     public static final SavedDataType<PermissionStore> TYPE =
-            new SavedDataType<>("standards_permissions", PermissionStore::new, CODEC, null);
+            new SavedDataType<>(
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                            "standards", "permissions"), PermissionStore::new, CODEC, null);
 
     /** Lowercased name to the group, which remembers how it was capitalised. */
     private final Map<String, Entry> groups = new LinkedHashMap<>();

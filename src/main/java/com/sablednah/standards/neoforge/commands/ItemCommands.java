@@ -75,17 +75,17 @@ public final class ItemCommands {
         // One stack to read the real maximum from, which is per-item and per-component: a shulker
         // box stacks to 1, an ordinary block to 64, and a datapack can change either. Asking the
         // stack beats a hardcoded 64 that is wrong for a good part of the inventory.
-        // The boolean is 'allow oversized stacks', and false is right: we chunk by the real
-        // maximum below, so nothing here should ever exceed it. 26.x dropped this parameter —
-        // see CROSS-VERSION.md, it is the divergence this command carries.
-        ItemStack probe = input.createItemStack(1, false);
+        // 26.x dropped the 'allow oversized stacks' boolean that 1.21.11 takes here — see
+        // CROSS-VERSION.md, it is the divergence this command carries. Behaviour is the same
+        // either way, because the loop below chunks by the real maximum.
+        ItemStack probe = input.createItemStack(1);
         int stackSize = Math.max(1, probe.getMaxStackSize());
         int wanted = count < 0 ? stackSize : count;
 
         int given = 0;
         while (given < wanted) {
             int size = Math.min(stackSize, wanted - given);
-            ItemStack stack = input.createItemStack(size, false);
+            ItemStack stack = input.createItemStack(size);
             // Drop what will not fit rather than binning it. A command that reports giving 640
             // cobblestone and quietly discards half is worse than one that refuses outright.
             if (!player.getInventory().add(stack)) {

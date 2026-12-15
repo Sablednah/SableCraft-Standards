@@ -1,4 +1,4 @@
-accessWidener v2 named
+accessWidener v2 official
 # FABRIC LINE. The first entry is the Fabric form of the NeoForge lines' single access transformer
 # (META-INF/accesstransformer.cfg): a panel slides the inventory across the way the recipe book
 # does, which means writing leftPos.

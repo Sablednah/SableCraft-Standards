@@ -1,7 +1,7 @@
 package com.sablednah.standards.client.panels;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
  * A pane another mod draws on the inventory screen, in a space Standards hands it.
@@ -90,7 +90,7 @@ public interface InventoryPanel {
      * pane on a server looks like the same furniture rather than like four mods each having a go.
      * Draw your content and nothing else.</p>
      */
-    void render(GuiGraphics graphics, Font font,
+    void render(GuiGraphicsExtractor graphics, Font font,
             int x, int y, int width, int height, int mouseX, int mouseY);
 
     /**
@@ -181,7 +181,7 @@ public interface InventoryPanel {
      * a pane inside its bounds is the pane, laying out against the {@code width} and {@code height}
      * it was handed.</p>
      */
-    default void renderOverlay(GuiGraphics graphics, Font font, int mouseX, int mouseY) {}
+    default void renderOverlay(GuiGraphicsExtractor graphics, Font font, int mouseX, int mouseY) {}
 
     /**
      * You are about to be shown. The moment to ask the server for fresh data.

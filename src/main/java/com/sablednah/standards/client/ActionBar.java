@@ -5,7 +5,7 @@ import java.util.List;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -228,10 +228,10 @@ public final class ActionBar {
         }
         // A left click on an open child runs it. Checked before the right-click work below, so a
         // child cannot be shadowed by whatever button happens to sit behind it.
-        // ⚠ Named constants, never 0/1. This line is GLFW, where left IS 0 — but 26.3 swapped
-        // in SDL, which numbers left=1 right=3, and a literal here was what made a left click run
-        // the right-click branch there. InputConstants tracks its own backend, so this is correct
-        // on every line and the identity on this one.
+        // ⚠ Named constants, never 0/1: 26.3 swapped GLFW for SDL, which numbers the mouse
+        // left=1 right=3. InputConstants tracks its own backend, so this is right on every
+        // line — comparing against a literal made a left click read as a right click here,
+        // which cancelled the event and left vanilla's own button press unreachable.
         if (event.getButton() == InputConstants.MOUSE_BUTTON_LEFT) {
             for (Kid kid : CHILDREN) {
                 if (event.getMouseX() >= kid.x() && event.getMouseX() < kid.x() + kid.width()
@@ -396,7 +396,7 @@ public final class ActionBar {
         // Foreground fires at the same point - after the contents, before the carried stack and
         // the tooltips - but inside the screen's translate to its top-left corner, so undo that
         // rather than re-deriving every position below.
-        GuiGraphics graphics = event.getGuiGraphics();
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
         graphics.pose().pushMatrix();
         graphics.pose().translate(-screen.leftPos, -screen.topPos);
         try {
@@ -406,8 +406,11 @@ public final class ActionBar {
         }
     }
 
-    private static void draw(AbstractContainerScreen<?> screen, GuiGraphics graphics) {
+    private static void draw(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics) {
         position(screen);
+        // 26.x reworked GUI rendering: GuiGraphics became GuiGraphicsExtractor, renderItem became
+        // item, renderItemDecorations became itemDecorations, and drawString became text. Recorded
+        // in CROSS-VERSION.md — the first divergence here that is genuinely about drawing.
         renderChildren(graphics);
         for (Entry entry : DRAWN) {
             ItemStack icon = iconFor(entry.action());
@@ -434,7 +437,7 @@ public final class ActionBar {
                 graphics.fill(x, y, x + 1, y + SIZE, 0xFF55FF55);
                 graphics.fill(x + SIZE - 1, y, x + SIZE, y + SIZE, 0xFF55FF55);
             }
-            graphics.renderItem(icon, x + 2, y + 2);
+            graphics.item(icon, x + 2, y + 2);
 
             // renderItemDecorations, NOT drawString. This is the stack-count overlay, and it is
             // the only text that reliably lands above an item: an item renders at a raised Z, so
@@ -461,7 +464,8 @@ public final class ActionBar {
             // already carries it as "name (hint)" — so nothing is lost, it just stops shouting.
             String hint = ClientCapabilities.hint(entry.action().id());
             if (!hint.isEmpty() && hint.length() <= MAX_ICON_HINT) {
-                graphics.renderItemDecorations(
+                // 26.x renamed renderItemDecorations -> itemDecorations.
+                graphics.itemDecorations(
                         net.minecraft.client.Minecraft.getInstance().font, icon, x + 2, y + 2,
                         hint);
             }
@@ -469,7 +473,7 @@ public final class ActionBar {
     }
 
     /** Draw the open expansion: a dark box per entry with its label. */
-    private static void renderChildren(net.minecraft.client.gui.GuiGraphics graphics) {
+    private static void renderChildren(GuiGraphicsExtractor graphics) {
         if (CHILDREN.isEmpty()) {
             return;
         }
@@ -483,7 +487,7 @@ public final class ActionBar {
             // 0xFFFFFFFF, not 0xFFFFFF. drawString takes ARGB, so a bare RGB has an alpha of ZERO
             // and renders as nothing — or as whatever the blend leaves, which reads as "dark and
             // unreadable" rather than as absent. Watched in game and reported exactly that way.
-            graphics.drawString(font, kid.label(),
+            graphics.text(font, kid.label(),
                     kid.x() + (kid.width() - font.width(kid.label())) / 2, kid.y() + 3,
                     0xFFFFFFFF, false);
         }

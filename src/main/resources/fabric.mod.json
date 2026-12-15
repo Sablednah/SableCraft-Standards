@@ -24,6 +24,6 @@
     "fabric-api": "*",
     "forgeconfigapiport": "${forge_config_api_port_range}",
     "minecraft": "${fabric_minecraft_version_range}",
-    "java": ">=21"
+    "java": ">=25"
   }
 }

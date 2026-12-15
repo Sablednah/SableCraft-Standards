@@ -21,16 +21,17 @@ import org.spongepowered.asm.mixin.injection.At;
  * what NeoForge's cancellation does (the behaviour returns false and nothing is remembered), and it
  * is the one call in the class, so the injection cannot land somewhere unintended.</p>
  *
- * <p>⚠ <b>{@code method_47123} is the lambda's intermediary name</b>, which Loom keeps in the
- * Mojang-mapped dev jar too, so this one string is right in dev and in production. Same name on
- * 1.21.1 and 1.21.11 — but it is a synthetic name, so check it with {@code javap -p} on any new
- * Minecraft version. {@code defaultRequire: 1} makes a miss a startup crash rather than a
- * silent gap.</p>
+ * <p>⚠ <b>{@code lambda$create$3} is javac's synthetic name for the lambda</b>, numbered by its
+ * place in the source. 26.x is unobfuscated, so there is no intermediary name any more (1.21.x
+ * used {@code method_47123}) and this string is whatever Mojang's compiler emitted — a lambda added
+ * above it renumbers it. Check it with {@code javap -p} on every new Minecraft version: the one
+ * that calls {@code Mob.canAttack}. {@code defaultRequire: 1} makes a miss a startup crash rather
+ * than a silent gap.</p>
  */
 @Mixin(StartAttacking.class)
 public abstract class StartAttackingMixin {
 
-    @WrapOperation(method = "method_47123", at = @At(value = "INVOKE",
+    @WrapOperation(method = "lambda$create$3", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/Mob;canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z"))
     private static boolean standards$refuseTarget(Mob mob, LivingEntity target,
             Operation<Boolean> original) {

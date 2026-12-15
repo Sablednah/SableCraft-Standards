@@ -2,7 +2,7 @@ package com.sablednah.standards.mixin.fabric;
 
 import com.sablednah.standards.platform.FabricHooks;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,9 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(AbstractContainerScreen.class)
 public abstract class ContainerForegroundMixin {
 
-    @Inject(method = "renderContents", at = @At(value = "INVOKE",
+    @Inject(method = "extractContents", at = @At(value = "INVOKE",
             target = "Lorg/joml/Matrix3x2fStack;popMatrix()Lorg/joml/Matrix3x2fStack;"))
-    private void standards$foreground(GuiGraphics graphics, int mouseX, int mouseY, float partial,
+    private void standards$foreground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partial,
             CallbackInfo ci) {
         FabricHooks.containerForeground.draw(this, graphics, mouseX, mouseY);
     }

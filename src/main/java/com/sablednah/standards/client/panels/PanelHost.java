@@ -1,9 +1,8 @@
 package com.sablednah.standards.client.panels;
 
 import com.mojang.blaze3d.platform.InputConstants;
-
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import com.sablednah.standards.client.FabricScreenEvent;
@@ -298,7 +297,8 @@ public final class PanelHost {
             drawn = false;
             return;
         }
-        GuiGraphics graphics = event.getGuiGraphics();
+        // 26.x: GuiGraphics is GuiGraphicsExtractor here.
+        GuiGraphicsExtractor graphics = event.getGuiGraphics();
         // The palette is the panel's; Standards holds no mod's colours and paints with what it is
         // handed. A panel that says nothing gets the shared furniture.
         PanelTheme theme = safeTheme(showing.panel());
@@ -502,15 +502,18 @@ public final class PanelHost {
      * The raw mouse button as this Minecraft line numbers it, mapped to the domain
      * {@link InventoryPanel} promises: 0 left, 1 right, 2 middle.
      *
-     * <p>⚠ <b>On this line it is the identity</b>, and it is here anyway. 26.3 replaced GLFW with
-     * SDL, which calls left 1 and right 3 where GLFW said 0 and 1, and {@code ScreenEvent} hands the
-     * raw value through on every line — so a pane comparing against 0 refused every left click there
-     * while drawing perfectly. Written against {@code InputConstants}, whose constants track their
-     * own backend, this one expression is correct on all four lines: a no-op here, a real
-     * translation on 26.3, and already right whenever the next backend moves.</p>
+     * <p>⚠ <b>26.3 replaced GLFW with SDL and SDL numbers the mouse differently</b> — left is 1
+     * and right is 3, where GLFW said 0 and 1. {@code ScreenEvent}'s {@code getButton()} hands the
+     * raw value straight through on every line, so a pane comparing it against 0 refused every
+     * left click on 26.3 and drew perfectly while doing it. Vanilla hit the same wall and added
+     * {@code AbstractContainerScreen.getContainerClickButton} to translate; this is that, for the
+     * seam.</p>
      *
-     * <p>Normalising HERE rather than in each panel is what repairs consumers compiled before any of
-     * this, including LegendQuest's shipped pane, without their source changing.</p>
+     * <p>Written against {@code InputConstants} rather than literals because those constants track
+     * their own backend — 0/1/2 on GLFW lines, 1/3/2 on SDL — so this one expression is correct on
+     * every branch and the mapping is the identity where nothing moved. Normalising HERE rather
+     * than in each panel is what fixes consumers that were compiled before any of this, including
+     * LegendQuest's shipped pane, without their source changing.</p>
      */
     private static int canonical(int raw) {
         if (raw == InputConstants.MOUSE_BUTTON_LEFT) {

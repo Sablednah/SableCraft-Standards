@@ -1,8 +1,9 @@
-// SableCraft Standards on FABRIC (1.21.11). Fabric Loom with Mojang's official mappings, so the
-// source names are the NeoForge lines' own; what differs is the loader layer (events, config,
-// permissions, attachments, networking), not Minecraft.
+// SableCraft Standards on FABRIC (26.1). Minecraft 26.x ships unobfuscated, so this is Loom's
+// no-remap plugin (net.fabricmc.fabric-loom): no mappings, mods on the plain configurations, and the
+// jar that is built is the jar that ships. The source names are the NeoForge lines' own; what
+// differs is the loader layer (events, config, permissions, attachments, networking).
 plugins {
-    id 'fabric-loom' version "${loom_version}"
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
     id 'java-library'
 }
 
@@ -13,7 +14,7 @@ plugins {
 version = "${mod_version}+mc${minecraft_version}-fabric"
 group = mod_group_id
 base { archivesName = mod_id }
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 repositories {
     // Forge Config API Port: NeoForge's ModConfigSpec on Fabric, from its author's own maven.
@@ -36,30 +37,28 @@ loom {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 
     // Permissions: lucko's fabric-permissions-api (MIT), the de-facto Fabric permission seam that
     // LuckPerms answers on Fabric. Shipped INSIDE our jar, as Fabric mods do, so a server needs
     // nothing more. CityWorld's Fabric lines carry the same.
-    include(modImplementation("me.lucko:fabric-permissions-api:${fabric_permissions_api_version}"))
+    include(implementation("me.lucko:fabric-permissions-api:${fabric_permissions_api_version}"))
 
     // Config: NeoForge's ModConfigSpec on Fabric, so StandardsConfig and config/standards-common.toml
     // are the same file on every loader. A REQUIRED dependency on Fabric (declared in
     // fabric.mod.json), not bundled: it is a widely installed library mod, and two copies of it
     // nested in different mods is a version fight nobody can see.
-    modImplementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forge_config_api_port_version}"
+    implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forge_config_api_port_version}"
 
     // SnakeYAML powers messages.yml. Minecraft does not ship it, so it is nested in the mod jar.
     implementation 'org.yaml:snakeyaml:2.2'
     include 'org.yaml:snakeyaml:2.2'
 }
 
-// The self-test against the SHIPPED jar: remapped to intermediary, with its nested libraries, on
-// Fabric's real loader. ./gradlew runSelfTest  (the dev run, runServer -Pselftest, runs Mojang
-// names straight from the classes directory, so it cannot catch a remap or nesting fault; CityWorld
-// found both kinds this way). Library mods come from prodRuntimeMods, never from a shared folder.
+// The self-test against the SHIPPED jar, with its nested libraries, on Fabric's real loader.
+// ./gradlew runSelfTest. There is no remap on 26.x, but nesting and fabric.mod.json are still only
+// exercised by the real jar, which the dev run (runServer -Pselftest) never loads. Library mods come from prodRuntimeMods, never from a shared folder.
 configurations {
     prodRuntimeMods { transitive = false }
 }
