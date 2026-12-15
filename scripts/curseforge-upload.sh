@@ -14,6 +14,12 @@
 # The Minecraft version defaults to `minecraft_version` in gradle.properties, so a single-version
 # mod needs no argument and cannot drift from what was actually built.
 #
+# The LOADER is read out of the jar — fabric.mod.json, META-INF/neoforge.mods.toml or
+# META-INF/mods.toml (Forge) — never assumed. Since 1.13.3 one release carries NeoForge, Forge and
+# Fabric jars, and 1.21.1 exists on two of them, so a Fabric jar tagged NeoForge would be offered to
+# exactly the people who cannot load it. A Fabric jar also gets Fabric API and Forge Config API Port
+# as required dependencies, read from its own fabric.mod.json.
+#
 # CurseForge wants numeric game-version IDs rather than names, and those IDs change as new versions
 # are added, so they are looked up from the API every run instead of being hardcoded.
 #
@@ -78,7 +84,27 @@ if mc is None:
     sys.exit(f"!! CurseForge does not list Minecraft '{want}' yet.\n"
              "!! Closest names it does know:\n     " + "\n     ".join(near[-12:]))
 
-loader = by_name.get("NeoForge")
+# Which loader this jar is for, from the metadata inside it. Exactly one must be present: a jar
+# carrying none is not ours, and guessing would put it in front of the wrong players.
+with zipfile.ZipFile(os.environ["JAR"]) as zf:
+    names = set(zf.namelist())
+    fabric_meta = json.loads(zf.read("fabric.mod.json")) if "fabric.mod.json" in names else None
+if fabric_meta is not None:
+    loader_name = "Fabric"
+elif "META-INF/neoforge.mods.toml" in names:
+    loader_name = "NeoForge"
+elif "META-INF/mods.toml" in names:
+    loader_name = "Forge"
+else:
+    sys.exit("!! The jar has no fabric.mod.json, neoforge.mods.toml or mods.toml — which loader is it for?")
+loader = by_name.get(loader_name)
+if not loader:
+    sys.exit(f"!! CurseForge has no '{loader_name}' loader tag — refusing to upload untagged.")
+
+# CurseForge slugs for the Fabric mod ids we may depend on. Only ids listed here become relations;
+# fabricloader, minecraft and java are not CurseForge projects.
+FABRIC_SLUGS = {"fabric-api": "fabric-api", "forgeconfigapiport": "forge-config-api-port-fabric"}
+deps = sorted(FABRIC_SLUGS[m] for m in (fabric_meta or {}).get("depends", {}) if m in FABRIC_SLUGS)
 # CurseForge rejects an upload naming no environment ("You must select at least one version from
 # the environment group"). Both, because the mod is server-side but a single-player world is a
 # server too, and the jar is perfectly happy installed client-side.
@@ -121,31 +147,36 @@ if release is None:
 java_name = f"Java {release}"
 java = by_name.get(java_name)
 
-ids = [mc] + ([loader] if loader else []) + [client, server] + ([java] if java else [])
+ids = [mc, loader, client, server] + ([java] if java else [])
 print(json.dumps(ids))
-print(f"   Minecraft {want} = {mc}"
-      + (f", NeoForge = {loader}" if loader else ", NeoForge = MISSING")
+print(loader_name)
+print(" ".join(deps))
+print(f"   Minecraft {want} = {mc}, {loader_name} = {loader}"
+      + (f", requires {', '.join(deps)}" if deps else "")
       + f", Client = {client}, Server = {server}"
       + (f", {java_name} = {java}" if java
          else f", {java_name} = not listed by CurseForge, omitted"),
       file=sys.stderr)
 PY
 )"
-GAME_VERSIONS="$IDS"
+GAME_VERSIONS="$(sed -n 1p <<<"$IDS")"
+LOADER_NAME="$(sed -n 2p <<<"$IDS")"
+LOADER_DEPS="$(sed -n 3p <<<"$IDS")"
 
-# "Standards 1.0.1 / MC 1.21.11" reads far better in the file list than the raw filename. The mod
-# version comes out of the filename, falling back to the whole basename if a jar is ever named
-# differently. The file itself keeps its original name either way.
+# "Standards 1.0.1 / NeoForge 1.21.11" reads far better in the file list than the raw filename, and
+# naming the loader matters now that 1.21.1 has two files. The mod version comes out of the
+# filename, falling back to the whole basename if a jar is ever named differently. The file itself
+# keeps its original name either way.
 MOD_VERSION="$(basename "$JAR" .jar | sed -n 's/^standards-\(.*\)+mc.*$/\1/p')"
 if [ -n "$MOD_VERSION" ]; then
-    DISPLAY_NAME="Standards $MOD_VERSION / MC $MC_VERSION"
+    DISPLAY_NAME="Standards $MOD_VERSION / $LOADER_NAME $MC_VERSION"
 else
     DISPLAY_NAME="$(basename "$JAR" .jar)"
 fi
 
 METADATA="$(CHANGELOG_FILE="$CHANGELOG_FILE" DISPLAY_NAME="$DISPLAY_NAME" \
     RELEASE_TYPE="$RELEASE_TYPE" GAME_VERSIONS="$GAME_VERSIONS" \
-    DEP="${CURSEFORGE_REQUIRED_DEPENDENCY:-}" python3 - <<'PY'
+    DEP="${CURSEFORGE_REQUIRED_DEPENDENCY:-}" LOADER_DEPS="$LOADER_DEPS" python3 - <<'PY'
 import json, os, pathlib
 path = os.environ["CHANGELOG_FILE"]
 changelog = pathlib.Path(path).read_text() if path and os.path.exists(path) else ""
@@ -158,9 +189,11 @@ meta = {
 }
 # Optional, because a wrong slug fails the whole upload and CurseForge 403s any attempt to look one
 # up from a script. Set CURSEFORGE_REQUIRED_DEPENDENCY to the dependency's project slug.
-dep = os.environ.get("DEP", "").strip()
-if dep:
-    meta["relations"] = {"projects": [{"slug": dep, "type": "requiredDependency"}]}
+# LOADER_DEPS are the Fabric jar's own (Fabric API, Forge Config API Port), read from the jar above.
+slugs = [d for d in os.environ.get("DEP", "").split() + os.environ.get("LOADER_DEPS", "").split() if d]
+if slugs:
+    meta["relations"] = {"projects": [{"slug": d, "type": "requiredDependency"}
+                                      for d in dict.fromkeys(slugs)]}
 print(json.dumps(meta))
 PY
 )"
