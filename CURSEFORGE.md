@@ -283,7 +283,7 @@ declare, so a later build of the same line is fine.
 
 **Install on the server. That is all.** On NeoForge and Forge there are no dependencies. **On Fabric,
 install [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) and
-[Forge Config API Port](https://www.curseforge.com/minecraft/mc-mods/forge-config-api-port-fabric)
+[Forge Config API Port](https://www.curseforge.com/minecraft/mc-mods/forge-config-api-port)
 beside it.** Nothing for your players to install on any loader, and nothing that stops them joining
 from a stock client.
 
