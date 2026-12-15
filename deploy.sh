@@ -199,7 +199,7 @@ for inst in "${targets[@]}"; do
 
     # Factions is NeoForge-only; a Forge or Fabric instance never gets one.
     if [ "$WITH_FACTIONS" = "1" ] && [ "$loader" = "neoforge" ]; then
-        fjar="$(jar_for "$ROOT/../Factions-ReForged/build/libs" "$mc")"
+        fjar="$(jar_for "$ROOT/../Factions-ReForged/build/libs" "$mc" "$loader")"
         if [ -z "$fjar" ]; then
             echo "   .. no factions jar for mc $mc, skipped"
         else
