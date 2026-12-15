@@ -1,6 +1,6 @@
 # Living on several Minecraft lines
 
-Standards ships on **eight lines** — 26.1.x, 26.2.x and 26.3 on NeoForge, 1.21.11 and 1.21.1 on both NeoForge and Fabric, and 1.20.1 on Forge — a branch per line, released together. Minecraft
+Standards ships on **twelve lines** — 26.3, 26.2.x, 26.1.x, 1.21.11 and 1.21.1 on NeoForge and Fabric, and 1.20.1 on Forge and Fabric — a branch per line, released together. Minecraft
 now drops roughly quarterly (26.1 in June 2026, 26.2 in August, 26.3 due around September), and a
 server-utility mod that only exists on last quarter's version is a mod nobody can use.
 
@@ -551,6 +551,26 @@ every released line, and the body was always hidden correctly, which is why nobo
 1.13.3 on all eight with `Vanish.TOLD`, a per-viewer record of what each client was last told,
 re-checked on the half-second poll that already watches capabilities. It is the sixth bug family's
 shape exactly — the body was right, the list beside it reported its own stale state.
+
+### The other four Fabric lines, 2026-12-15 (1.13.4)
+
+| Branch | Built from | Build | Java | Dev server port |
+|---|---|---|---|---|
+| `mc26.1-fabric` | `mc1.21.11-fabric` + the NeoForge 1.21.11 → 26.1 source delta | Loom 1.20, no-remap | 25 | 25632 |
+| `mc26.2-fabric` | `mc26.1-fabric` + the 26.1 → 26.2 delta | the same | 25 | 25633 |
+| `mc26.3-fabric` | `mc26.2-fabric` + the 26.2 → 26.3 delta | the same | 25 | 25634 |
+| `mc1.20.1-fabric` | `mc1.21.1-fabric` + the 1.21.1 → Forge 1.20.1 delta | Loom 1.17 | 17 | 25635 |
+
+- **26.x is unobfuscated**, so Loom uses its no-remap plugin: no `mappings` line, plain
+  `implementation`, and an access widener headed `official`. The `StartAttacking` lambda is
+  `lambda$create$3` there rather than `method_47123`.
+- **1.20.1's Fabric API has no `ServerPlayerEvents.JOIN`.** Its connection `JOIN` fires before the
+  player list is sent and would undo the Tab fix, so `PlayerListJoinMixin` supplies the moment.
+- ⚠ **A dependency can raise your Fabric API behind your back.** `fabric-permissions-api` 0.3.1 pins
+  Fabric API for 1.20.4, and Gradle takes the higher version, so 1.20.1 compiled against 1.20.4's
+  API. The production self-test passed because it loads the right one by name; the dev server is
+  what refused to start. Excluded in `build.gradle`.
+- ⚠ **26.3 creates new servers with `white-list=true`.** A test client is turned away at the door.
 
 ### Releasing more than one loader
 
