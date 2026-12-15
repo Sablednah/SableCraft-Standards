@@ -159,6 +159,7 @@ Asked by StoryTeller before it claimed any of it, which is the right question an
 | | |
 |---|---|
 | hidden from other players | **yes** — `ServerPlayerVanishMixin` on `broadcastToPlayer` |
+| off their Tab list | **yes** — and since 1.13.3 also for players who join later, and within half a second of a permission change (`Vanish.TOLD`) |
 | not pushable | **yes** — `LivingEntityVanishMixin` on `isPushable` |
 | does not hoover up items | **yes**, unless `vanishPickup` |
 | **not targeted by mobs** | **yes, since 2026-09-07** — it was *not* covered before the question |
@@ -170,8 +171,11 @@ The targeting fix is a `LivingChangeTargetEvent` listener rather than a third mi
 treats every mixin as a version-fragile surface needing justification, and NeoForge fires this event
 precisely so nobody has to inject into targeting goals. `vanishTargeted` turns it off.
 
-**Both halves are needed and neither is enough alone.** Every acquisition path runs through
-`Mob.setTarget`, which fires the event — so *new* targeting is refused outright. But a mob that
+**Both halves are needed and neither is enough alone.** Acquisition runs through `Mob.setTarget` or,
+for brain mobs (piglins, hoglins, wardens), the `StartAttacking` behaviour — and NeoForge fires the
+event from both — so *new* targeting is refused outright. Fabric has no such event, so there
+`MobTargetMixin` and `StartAttackingMixin` stand in for the two paths; with only the first, piglins
+kept hunting vanished players. But a mob that
 already had you when you vanished never calls `setTarget` again, so nothing fires and it keeps
 coming. Vanishing therefore also **clears the target of anything within 64 blocks that was hunting
 you**, once, at the moment you disappear.
