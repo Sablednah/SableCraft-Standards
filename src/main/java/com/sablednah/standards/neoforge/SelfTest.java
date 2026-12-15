@@ -72,6 +72,7 @@ public final class SelfTest {
         checkToggleLogic();
         checkStateSentence();
         checkVanishGate();
+        checkVanishTold();
         checkFireGate();
         checkTopCeiling();
         checkChatLine();
@@ -264,6 +265,33 @@ public final class SelfTest {
         check("three states use a comma then and",
                 StandardsEvents.joinStates(List.of("vanished", "in god mode", "flying"))
                         .equals("vanished, in god mode and flying"));
+    }
+
+    /**
+     * The body follows the tab list. A viewer whose tab list we have emptied of vanished players
+     * must not be sent their bodies either — the client drops a player spawn that arrives before
+     * the tab entry, and the tracker never resends it — so the see-through check answers from
+     * {@code Vanish.TOLD} before it asks the live permission.
+     *
+     * <p>The viewer is offline on purpose: the live fallback says "not hidden" for anybody it
+     * cannot find, so only an answer read from what was told can make the first check pass. The
+     * packets themselves need a client and are not reachable here — see {@code Vanish.TOLD}.</p>
+     */
+    private void checkVanishTold() {
+        UUID subject = UUID.nameUUIDFromBytes("selftest-told-subject".getBytes());
+        UUID viewer = UUID.nameUUIDFromBytes("selftest-told-viewer".getBytes());
+        try {
+            VanishGate.hold(subject, "selftest", true);
+            Vanish.recordTold(viewer, false);
+            check("a viewer whose tab list was emptied of the vanished is not shown their bodies",
+                    VanishGate.hidden(subject, viewer));
+            Vanish.recordTold(viewer, true);
+            check("...and one whose tab list lists them is",
+                    !VanishGate.hidden(subject, viewer));
+        } finally {
+            VanishGate.hold(subject, "selftest", false);
+            Vanish.recordTold(viewer, null);
+        }
     }
 
     /**
