@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import com.sablednah.standards.StandardsConfig;
 import com.sablednah.standards.core.Duration;
+import com.sablednah.standards.core.VanishGate;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -56,13 +57,13 @@ public final class Afk {
         if (away) {
             if (AWAY.containsKey(player.getUUID())) return;
             AWAY.put(player.getUUID(), new Away(System.currentTimeMillis(), reason, automatic));
-            announce(server, Lang.fmt(reason.isBlank() ? "msg.afk.now_away" : "msg.afk.now_away_reason",
+            announce(server, player, Lang.fmt(reason.isBlank() ? "msg.afk.now_away" : "msg.afk.now_away_reason",
                     "player", player.getName().getString(), "reason", reason));
         } else {
             Away was = AWAY.remove(player.getUUID());
             if (was == null) return;
             long minutes = (System.currentTimeMillis() - was.since()) / 1000;
-            announce(server, Lang.fmt("msg.afk.back",
+            announce(server, player, Lang.fmt("msg.afk.back",
                     "player", player.getName().getString(),
                     "duration", Duration.describe(Math.max(1, minutes))));
         }
@@ -129,10 +130,20 @@ public final class Afk {
         }
     }
 
-    private static void announce(MinecraftServer server, String text) {
+    /**
+     * Tell everyone who is allowed to know the player is here. A vanished player's comings and
+     * goings reach only themselves and those who can see them: walking into somebody invisible
+     * nudges their client, the nudge counts as activity, and "Steve is back" then named them to
+     * the whole server.
+     */
+    private static void announce(MinecraftServer server, ServerPlayer about, String text) {
         if (!StandardsConfig.AFK_ANNOUNCE.get()) return;
         Component line = Feedback.colored(text);
-        server.getPlayerList().getPlayers().forEach(p -> p.sendSystemMessage(line));
+        for (ServerPlayer viewer : server.getPlayerList().getPlayers()) {
+            if (!VanishGate.hidden(about.getUUID(), viewer.getUUID())) {
+                viewer.sendSystemMessage(line);
+            }
+        }
     }
 
     private Afk() {}

@@ -5,9 +5,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 /**
- * The one thing the vanish mixin is allowed to touch.
+ * The one thing the vanish mixins are allowed to touch.
  *
  * <p><b>This class deliberately imports nothing.</b> Not Minecraft, not NeoForge, not another
  * Standards class — only {@code java.util}. That is its entire purpose.</p>
@@ -107,6 +108,34 @@ public final class VanishGate {
         if (subject.equals(viewer)) return false;
         if (!HOLDS.containsKey(subject)) return false;
         return !seeThrough.test(subject, viewer);
+    }
+
+    /**
+     * Join and leave messages: (player, message) to "handled, do not broadcast it". Both are
+     * {@code Object} because this class imports nothing of Minecraft's; the real one is
+     * {@code Vanish.announceQuietly}.
+     */
+    private static volatile BiPredicate<Object, Object> quietAnnouncer = (player, message) -> false;
+
+    public static void setQuietAnnouncer(BiPredicate<Object, Object> announcer) {
+        quietAnnouncer = announcer;
+    }
+
+    /** @return true if the message has been dealt with and vanilla must not broadcast it */
+    public static boolean announcedQuietly(Object player, Object message) {
+        return quietAnnouncer.test(player, message);
+    }
+
+    /** Whether a vanished player leaves things lying where they are. The config decides. */
+    private static volatile Predicate<UUID> leavesPickups = player -> false;
+
+    public static void setLeavesPickups(Predicate<UUID> check) {
+        leavesPickups = check;
+    }
+
+    /** Asked whenever a player touches a landed arrow, so the empty check comes first here too. */
+    public static boolean leavesPickups(UUID player) {
+        return isVanished(player) && leavesPickups.test(player);
     }
 
     private VanishGate() {}
