@@ -11,11 +11,11 @@ import com.sablednah.standards.StandardsConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
-import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
-import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.server.permission.PermissionAPI;
+import net.minecraftforge.server.permission.events.PermissionGatherEvent;
+import net.minecraftforge.server.permission.nodes.PermissionNode;
+import net.minecraftforge.server.permission.nodes.PermissionTypes;
 
 /**
  * Permission nodes, LuckPerms-compatible through NeoForge's {@code PermissionAPI}.
@@ -332,7 +332,7 @@ public final class StandardsPermissions {
                     // safe half of the guess, and the online path — which is every real use — has
                     // the player in hand.
                     case OPS -> player != null
-                            && Commands.LEVEL_GAMEMASTERS.check(player.permissions());
+                            && player.hasPermissions(Commands.LEVEL_GAMEMASTERS);
                 });
         FIXED.add(created);
         DEFAULTS.put(created.getNodeName(), fallback.name().toLowerCase(java.util.Locale.ROOT));
@@ -358,7 +358,7 @@ public final class StandardsPermissions {
         // Per-kit nodes, for the kits that exist right now. A kit made later has no node and is
         // answered from its own declared access instead — see canUseKit.
         KIT_NODES.clear();
-        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             for (String kit : Kits.get(server).names()) {
                 PermissionNode<Boolean> node = new PermissionNode<>(
@@ -384,7 +384,7 @@ public final class StandardsPermissions {
      * Offer Standards' own handler to NeoForge, for servers with no permissions mod.
      *
      * <p><b>Offering is not choosing.</b> {@code PermissionAPI} is the facade and the server owner
-     * picks the active handler by name in {@code neoforge-server.toml}; this only puts ours on the
+     * picks the active handler by name in {@code forge-server.toml}; this only puts ours on the
      * list. A server running LuckPerms registers this and never calls it, which is exactly the
      * intended outcome — see {@link com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler}.</p>
      *
@@ -464,7 +464,7 @@ public final class StandardsPermissions {
     private static boolean allowedBy(CommandSourceStack source, String access) {
         return switch (access == null ? "nobody" : access.toLowerCase(java.util.Locale.ROOT)) {
             case "everyone" -> true;
-            case "ops" -> Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+            case "ops" -> source.hasPermission(Commands.LEVEL_GAMEMASTERS);
             default -> false;
         };
     }
@@ -472,7 +472,7 @@ public final class StandardsPermissions {
     public static java.util.function.Predicate<CommandSourceStack> require(PermissionNode<Boolean> node) {
         return source -> source.getEntity() instanceof ServerPlayer player
                 ? has(player, node)
-                : Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source);
+                : source.hasPermission(Commands.LEVEL_GAMEMASTERS);
     }
 
     /**
@@ -515,7 +515,7 @@ public final class StandardsPermissions {
     private static boolean allowedBy(ServerPlayer player, Kits.Access access) {
         return switch (access) {
             case EVERYONE -> true;
-            case OPS -> Commands.LEVEL_GAMEMASTERS.check(player.permissions());
+            case OPS -> player.hasPermissions(Commands.LEVEL_GAMEMASTERS);
             case PERMISSION -> false;
         };
     }

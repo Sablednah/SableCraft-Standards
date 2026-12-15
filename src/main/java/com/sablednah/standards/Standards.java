@@ -7,12 +7,15 @@ import com.sablednah.standards.neoforge.StandardsEconomy;
 import com.sablednah.standards.neoforge.StandardsEvents;
 import com.sablednah.standards.neoforge.StandardsPermissions;
 
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
 import org.slf4j.Logger;
 
 /**
@@ -29,24 +32,30 @@ import org.slf4j.Logger;
 @Mod(Standards.MODID)
 public class Standards {
 
-    /** Must match mod_id in gradle.properties and modId in neoforge.mods.toml. */
+    /** Must match mod_id in gradle.properties and modId in mods.toml. */
     public static final String MODID = "standards";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public Standards(IEventBus modEventBus, ModContainer modContainer) {
+    /**
+     * ⚠ No arguments: MinecraftForge 47 constructs a {@code @Mod} through a no-arg constructor and
+     * injects nothing (NeoForge passes the bus and container). The bus comes from the loading context.
+     * CityWorld's 1.20.1 port lost a round to exactly this.
+     */
+    public Standards() {
+        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         // Which bytes, not just which release — see BuildInfo. This line is what a bug report can
         // quote, and the only record of what actually ran.
         LOGGER.info("SableCraft Standards {}", BuildInfo.describe());
 
-        modContainer.registerConfig(ModConfig.Type.COMMON, StandardsConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, StandardsConfig.SPEC);
 
         // Mod bus: attachments and the optional network channel.
         StandardsAttachments.register(modEventBus);
-        modEventBus.addListener(com.sablednah.standards.network.StandardsNetwork::register);
+        com.sablednah.standards.network.StandardsNetwork.register();
         // Common setup, not the constructor: the economy provider's priority is a config value,
         // and config is not loaded yet while mods are still being constructed. Setup still runs
         // long before any server starts, so the choice of ledger is settled before it can matter.
-        modEventBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) ->
+        modEventBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
                 event.enqueueWork(() -> {
                     StandardsEconomy.registerIfEnabled();
                     // Same reason as the economy above: the priority is a config value, so this
@@ -62,12 +71,18 @@ public class Standards {
                 }));
 
         // Game bus: player lifecycle, teleport bookkeeping, permissions, commands.
-        NeoForge.EVENT_BUS.register(StandardsEvents.class);
-        NeoForge.EVENT_BUS.register(StandardsPermissions.class);
+        MinecraftForge.EVENT_BUS.register(StandardsEvents.class);
+        MinecraftForge.EVENT_BUS.register(StandardsPermissions.class);
         // Dormant unless -Dstandards.selftest=true; see SelfTest.
-        NeoForge.EVENT_BUS.register(com.sablednah.standards.neoforge.SelfTest.class);
-        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) ->
+        MinecraftForge.EVENT_BUS.register(com.sablednah.standards.neoforge.SelfTest.class);
+        MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) ->
                 StandardsCommands.register(event.getDispatcher(), event.getBuildContext()));
+
+        // Forge 47 has no @Mod(dist = CLIENT) second entry point, so the client half is started from
+        // here. Named only inside this branch, so a dedicated server never loads a client class.
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            com.sablednah.standards.client.StandardsClient.init(modEventBus);
+        }
     }
 
     /**

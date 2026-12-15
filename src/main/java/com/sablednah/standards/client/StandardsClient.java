@@ -1,10 +1,7 @@
 package com.sablednah.standards.client;
 
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.common.NeoForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.MinecraftForge;
 
 import com.sablednah.standards.Standards;
 
@@ -18,20 +15,24 @@ import com.sablednah.standards.Standards;
  * <p>Nothing here is load-bearing. With this class absent — a vanilla client, or a server — every
  * command still works, which is decision 2 and the reason the bar is allowed to exist at all.</p>
  */
-@Mod(value = Standards.MODID, dist = Dist.CLIENT)
-public class StandardsClient {
+public final class StandardsClient {
 
-    public StandardsClient(ModContainer container, IEventBus modEventBus) {
+    /** Called by {@code Standards} on a client: Forge 47 has no client-only {@code @Mod} entry point. */
+    public static void init(IEventBus modEventBus) {
         modEventBus.addListener(StandardsKeys::register);
-        NeoForge.EVENT_BUS.register(ActionBar.class);
+        MinecraftForge.EVENT_BUS.register(ActionBar.class);
         // Registered BEFORE the bar's own click handling matters, though order between them is not
         // load-bearing: the pane sits in the left margin and the bar sits under the inventory, so
         // their rectangles cannot overlap.
-        NeoForge.EVENT_BUS.register(
+        MinecraftForge.EVENT_BUS.register(
                 com.sablednah.standards.client.panels.PanelHost.class);
-        NeoForge.EVENT_BUS.register(ClientLifecycle.class);
-        NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.client.event.ClientTickEvent.Post event) ->
-                        StandardsKeys.onClientTick());
+        MinecraftForge.EVENT_BUS.register(ClientLifecycle.class);
+        MinecraftForge.EVENT_BUS.addListener(
+                (net.minecraftforge.event.TickEvent.ClientTickEvent event) -> {
+                    // Forge 47 fires one tick event twice, START and END; NeoForge's Post is END.
+                    if (event.phase == net.minecraftforge.event.TickEvent.Phase.END) {
+                        StandardsKeys.onClientTick();
+                    }
+                });
     }
 }

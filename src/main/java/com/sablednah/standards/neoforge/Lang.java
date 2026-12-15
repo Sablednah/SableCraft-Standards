@@ -11,7 +11,7 @@ import java.util.Set;
 
 import com.sablednah.standards.Standards;
 
-import net.neoforged.fml.loading.FMLPaths;
+import net.minecraftforge.fml.loading.FMLPaths;
 
 /**
  * Every string Standards ever shows a player, keyed and owner-editable.

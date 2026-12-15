@@ -6,8 +6,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
 import com.sablednah.standards.Standards;
 import com.sablednah.standards.StandardsConfig;
@@ -150,7 +150,7 @@ public final class StandardsReputation implements ReputationProvider {
         // Fired even when nothing moved. A listener asking "did they cross the threshold" gets a
         // correct no from getDelta() == 0, and suppressing the event would instead mean every
         // listener needs its own idea of whether a no-op counts.
-        NeoForge.EVENT_BUS.post(new ReputationEvent(player, standing, before, landed, reason));
+        MinecraftForge.EVENT_BUS.post(new ReputationEvent(player, standing, before, landed, reason));
         if (before != landed && StandardsConfig.REPUTATION_LOG.get()) {
             Standards.LOGGER.info("[rep] {} {} {} -> {} ({})",
                     player, standing, before, landed, reason == null ? "" : reason);

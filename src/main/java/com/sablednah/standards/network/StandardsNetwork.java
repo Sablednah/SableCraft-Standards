@@ -1,6 +1,11 @@
 package com.sablednah.standards.network;
 
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import com.sablednah.standards.Standards;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
  * The optional client channel.
@@ -17,6 +22,13 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
  * {@code optional()} registration is in place from the start rather than being retrofitted
  * later.</p>
  *
+ * <p><b>Forge 1.20.1:</b> a {@code SimpleChannel}, which is Forge's shape for this. NeoForge's
+ * {@code optional()} is {@code NetworkRegistry.acceptMissingOr} on <b>both</b> sides here: the
+ * server accepting a client without the channel is what lets a vanilla client join at all, and
+ * the client accepting a server without it is what lets a modded client join a server that does
+ * not run Standards. Get either half wrong and somebody is refused at login, with a message about
+ * mismatched channels that names nothing.</p>
+ *
  * <p>When payloads do arrive: every clientbound send goes through
  * {@link com.sablednah.standards.neoforge.Net#sendIfAble}. {@code optional()} makes the handshake
  * tolerant, not the sends — see that class for what happens otherwise.</p>
@@ -26,34 +38,30 @@ public final class StandardsNetwork {
     /** Bump when a payload's wire format changes incompatibly. */
     public static final String VERSION = "1";
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        // optional(), which is the whole reason a vanilla client can still join. It makes the
-        // HANDSHAKE tolerant of a client that has never heard of us — it does NOT make sends
-        // droppable, which is what Net.sendIfAble is for. Both halves or neither.
-        //
-        // ⚠ CHAINED, and it has to be. optional() returns a CLONE of the registrar rather than
-        // mutating it, so the obvious three-line version registers a REQUIRED channel:
-        //
-        //     var r = event.registrar(VERSION);
-        //     r.optional();              // clone made, and thrown away
-        //     r.playToClient(...);       // registered on the ORIGINAL — not optional
-        //
-        // That compiles, reads correctly, and kicks every vanilla player at login with "Invalid
-        // player data". Same failure as forgetting sendIfAble, arriving through a different door.
-        // Never split this expression.
-        event.registrar(VERSION).optional()
-                // Clientbound only, and there is no serverbound payload by design: a button runs
-                // the command a player would have typed, so every action already has a path to the
-                // server that permissions, cooldowns and config switches all understand. Adding a
-                // serverbound payload would mean a second path that has to be taught the same
-                // rules and would drift from them.
-                .playToClient(CapabilitiesPayload.TYPE, CapabilitiesPayload.CODEC,
-                        // Safe to name from here: ClientCapabilities holds sets and nothing else,
-                        // and touches no rendering class. The one that DOES — ClientActions, which
-                        // reaches for Minecraft.getInstance() — is never referenced from common
-                        // code, only from the client entrypoint.
-                        (payload, context) ->
-                                com.sablednah.standards.client.ClientCapabilities.accept(payload));
+    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation(Standards.MODID, "main"), () -> VERSION,
+            NetworkRegistry.acceptMissingOr(VERSION), NetworkRegistry.acceptMissingOr(VERSION));
+
+    /** Called from the mod constructor; Forge 47 registers channels then, not from an event. */
+    public static void register() {
+        // Clientbound only, and there is no serverbound payload by design: a button runs the command
+        // a player would have typed, so every action already has a path to the server that
+        // permissions, cooldowns and config switches all understand.
+        CHANNEL.messageBuilder(CapabilitiesPayload.class, 0, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(CapabilitiesPayload::encode)
+                .decoder(CapabilitiesPayload::decode)
+                .consumerMainThread((payload, context) -> {
+                    // Safe to name from here: ClientCapabilities holds sets and nothing else, and
+                    // touches no rendering class (see the other lines' comment on this).
+                    com.sablednah.standards.client.ClientCapabilities.accept(payload);
+                    context.get().setPacketHandled(true);
+                })
+                .add();
+    }
+
+    /** The id a payload is listened for under; null for anything that is not one of ours. */
+    public static ResourceLocation typeOf(Object payload) {
+        return payload instanceof CapabilitiesPayload ? CapabilitiesPayload.TYPE : null;
     }
 
     private StandardsNetwork() {}

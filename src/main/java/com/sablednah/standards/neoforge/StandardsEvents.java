@@ -5,7 +5,7 @@ import com.sablednah.standards.StandardsConfig;
 import com.sablednah.standards.api.economy.Economy;
 import com.sablednah.standards.core.Waypoint;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import com.sablednah.standards.api.chat.Chat;
@@ -15,13 +15,15 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.level.GameType;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.common.NeoForgeMod;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+// Forge 1.20.1: LivingAttackEvent is NeoForge's LivingIncomingDamageEvent - cancellable, fired
+// first, before armour - and a cancelled one is not delivered to LOWEST either, which
+// onDamageLanding depends on.
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerAboutToStartEvent;
+import net.minecraftforge.event.TickEvent;
 
 /**
  * Game-bus handlers: player lifecycle, keeping the switches applied, and driving teleport warmups.
@@ -43,7 +45,7 @@ public final class StandardsEvents {
      * when the teleport is <em>requested</em>, not when it arrives.</p>
      */
     @SubscribeEvent
-    static void onCommand(net.neoforged.neoforge.event.CommandEvent event) {
+    static void onCommand(net.minecraftforge.event.CommandEvent event) {
         var source = event.getParseResults().getContext().getSource();
         ServerPlayer player = source.getPlayer();
         if (player == null) {
@@ -62,7 +64,9 @@ public final class StandardsEvents {
     }
 
     @SubscribeEvent
-    static void onServerTick(ServerTickEvent.Post event) {
+    static void onServerTick(TickEvent.ServerTickEvent event) {
+        // Forge 47 fires the tick twice, START and END; NeoForge's Post is END.
+        if (event.phase != TickEvent.Phase.END) return;
         Teleports.tick(event.getServer());
         TeleportRequests.tick(event.getServer());
         Afk.tick(event.getServer());
@@ -78,6 +82,9 @@ public final class StandardsEvents {
         // live every frame so a toggle lights up without the button list changing at all.
         if (++capabilityTicks % 10 == 0) {
             Capabilities.tick(event.getServer());
+            // Same cadence and the same reason: a permission can move from anywhere, and only a
+            // poll hears all of them. See Vanish.TOLD.
+            Vanish.tick(event.getServer());
         }
     }
 
@@ -287,32 +294,37 @@ public final class StandardsEvents {
         });
     }
 
-    /** Our flight grant, held as an attribute modifier so it can be removed without collateral. */
-    private static final Identifier FLIGHT_MODIFIER =
-            Identifier.fromNamespaceAndPath(Standards.MODID, "fly_command");
+    /**
+     * Forge 1.20.1: players whose {@code mayfly} WE turned on, this session.
+     *
+     * <p>This line has no {@code CREATIVE_FLIGHT} attribute (NeoForge added it), so there is no
+     * shared place for several mods' grants to sit side by side, and {@code mayfly} is the only
+     * lever. The rule that keeps it civil: <b>only take away what we gave.</b> {@code /fly off}
+     * clears {@code mayfly} for a player in this set and leaves everybody else's alone, so a flight
+     * ring or another mod's skill is not grounded by a command about ours. Not saved: the switch in
+     * {@code PlayerState} is re-applied on every login, which puts anyone flying by us back in.</p>
+     */
+    private static final java.util.Set<java.util.UUID> GRANTED_FLIGHT =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** Our slice of movement speed, so /speed composes with potions and other mods' modifiers. */
-    private static final Identifier WALK_SPEED_MODIFIER =
-            Identifier.fromNamespaceAndPath(Standards.MODID, "walk_speed");
+    /**
+     * Our slice of movement speed, so /speed composes with potions and other mods' modifiers.
+     * Forge 1.20.1 keys a modifier by UUID rather than id: a fixed one, derived from the id the
+     * other lines use, so it is the same on every start and a stale one is always found again.
+     */
+    private static final java.util.UUID WALK_SPEED_MODIFIER =
+            java.util.UUID.nameUUIDFromBytes("standards:walk_speed".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
     /**
      * Put the player's saved switches back into effect.
      *
-     * <h2>Why flight is an attribute and not a flag</h2>
+     * <h2>Flight on this line is the flag, carefully</h2>
      *
-     * <p>The obvious implementation is {@code abilities.mayfly = true}, and NeoForge has
-     * deprecated exactly that: it is a single boolean that any number of mods want to own, so
-     * whoever writes {@code false} last takes flight away from everyone else's feature. The
-     * replacement is {@code NeoForgeMod.CREATIVE_FLIGHT}, a boolean attribute where each grant is
-     * a modifier with its own id — ours goes on and comes off without touching anybody else's.</p>
-     *
-     * <p><b>But the attribute alone is not enough here</b>, and this is the part worth writing
-     * down: {@code ClientboundPlayerAbilitiesPacket} is built from {@code abilities.mayfly}
-     * directly, so a <em>vanilla</em> client is never told about the attribute. The server would
-     * happily accept it flying while its own client refuses to leave the ground — the mod's
-     * central promise broken in the quietest possible way. So the attribute stays the source of
-     * truth and {@code mayfly} is written as a derived cache of it, purely so the packet carries
-     * the right answer.</p>
+     * <p>On NeoForge flight is a grant on {@code NeoForgeMod.CREATIVE_FLIGHT}, an attribute where
+     * each mod's grant is its own modifier, with {@code mayfly} mirrored from it so a vanilla
+     * client's abilities packet carries the answer (decision 3). Forge 1.20.1 has no such attribute, so
+     * {@code mayfly} is written directly, and the rule that keeps that civil is
+     * {@link #GRANTED_FLIGHT}'s: only ever take away a flight we gave.</p>
      */
     public static void applySwitches(ServerPlayer player) {
         applySwitches(player, true);
@@ -328,24 +340,13 @@ public final class StandardsEvents {
         PlayerState state = StandardsAttachments.of(player);
         boolean creativeish = player.isCreative() || player.isSpectator();
 
-        AttributeInstance flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
-        if (flight != null) {
-            flight.removeModifier(FLIGHT_MODIFIER);
-            if (state.fly()) {
-                // Transient: our copy of the truth is the attachment, re-applied on every login,
-                // respawn and dimension change. A saved modifier would just be a second one to
-                // keep in sync.
-                flight.addTransientModifier(new AttributeModifier(
-                        FLIGHT_MODIFIER, 1.0D, AttributeModifier.Operation.ADD_VALUE));
-            }
-        }
-
+        // Forge 1.20.1: mayfly is written directly, as the only lever there is (see GRANTED_FLIGHT).
         var abilities = player.getAbilities();
-        boolean mayFly = creativeish
-                || (flight != null && flight.getValue() > 0.0D)
-                || abilities.instabuild;
-        abilities.mayfly = mayFly;
-        if (!mayFly) {
+        if (state.fly()) {
+            abilities.mayfly = true;
+            GRANTED_FLIGHT.add(player.getUUID());
+        } else if (GRANTED_FLIGHT.remove(player.getUUID()) && !creativeish && !abilities.instabuild) {
+            abilities.mayfly = false;
             // Otherwise /fly off leaves them airborne until they happen to touch a block.
             abilities.flying = false;
         }
@@ -365,8 +366,8 @@ public final class StandardsEvents {
             walking.removeModifier(WALK_SPEED_MODIFIER);
             if (state.walkSpeed() != 1.0F) {
                 walking.addTransientModifier(new AttributeModifier(
-                        WALK_SPEED_MODIFIER, state.walkSpeed() - 1.0D,
-                        AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                        WALK_SPEED_MODIFIER, "standards:walk_speed", state.walkSpeed() - 1.0D,
+                        AttributeModifier.Operation.MULTIPLY_TOTAL));
             }
         }
 
@@ -426,11 +427,11 @@ public final class StandardsEvents {
      */
     @SubscribeEvent
     static void onVanishedTargeted(
-            net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+            net.minecraftforge.event.entity.living.LivingChangeTargetEvent event) {
         if (StandardsConfig.VANISH_TARGETED.get()) {
             return; // the owner wants mobs to keep hunting them
         }
-        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer target
+        if (event.getNewTarget() instanceof ServerPlayer target
                 && Vanish.isVanished(target)) {
             event.setCanceled(true);
         }
@@ -446,12 +447,13 @@ public final class StandardsEvents {
      */
     @SubscribeEvent
     static void onVanishedPickup(
-            net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre event) {
+            net.minecraftforge.event.entity.player.EntityItemPickupEvent event) {
         if (StandardsConfig.VANISH_PICKUP.get()) {
             return; // the owner wants vanish to still tidy up
         }
-        if (event.getPlayer() instanceof ServerPlayer player && Vanish.isVanished(player)) {
-            event.setCanPickup(net.minecraft.util.TriState.FALSE);
+        // Forge 1.20.1: cancelling the pickup event is the refusal (NeoForge has setCanPickup).
+        if (event.getEntity() instanceof ServerPlayer player && Vanish.isVanished(player)) {
+            event.setCanceled(true);
         }
     }
 
@@ -473,7 +475,7 @@ public final class StandardsEvents {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    static void onIncomingDamage(LivingIncomingDamageEvent event) {
+    static void onIncomingDamage(LivingAttackEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (StandardsAttachments.of(player).god()) {
             event.setCanceled(true);
@@ -522,7 +524,7 @@ public final class StandardsEvents {
      * separate normal-priority handler with the same cancelled-later flaw.</p>
      */
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    static void onDamageLanding(LivingIncomingDamageEvent event) {
+    static void onDamageLanding(LivingAttackEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             Teleports.onDamaged(player, event.getSource());
         }
@@ -538,7 +540,7 @@ public final class StandardsEvents {
      * does not work.</p>
      */
     @SubscribeEvent
-    static void onChat(net.neoforged.neoforge.event.ServerChatEvent event) {
+    static void onChat(net.minecraftforge.event.ServerChatEvent event) {
         ServerPlayer player = event.getPlayer();
         Afk.onActivity(player);
         var server = player.level().getServer();
@@ -668,7 +670,7 @@ public final class StandardsEvents {
      * the same kind and be refused — correctly, but confusingly.</p>
      */
     @SubscribeEvent
-    static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
+    static void onServerStarted(net.minecraftforge.event.server.ServerStartedEvent event) {
         if (StandardsConfig.ENABLE_GROUPS.get()) {
             StandardsGroupProvider.install(event.getServer());
         }
@@ -727,10 +729,10 @@ public final class StandardsEvents {
                             .summary());
             return;
         }
-        var active = net.neoforged.neoforge.server.permission.PermissionAPI
+        var active = net.minecraftforge.server.permission.PermissionAPI
                 .getActivePermissionHandler();
         Standards.LOGGER.info("Permissions: answered by {} — /rank is not registered."
-                + " Set permissionHandler = \"standards:permissions\" in neoforge-server.toml"
+                + " Set permissionHandler = \"standards:permissions\" in forge-server.toml"
                 + " to use Standards' own groups instead.", active);
     }
 
@@ -746,17 +748,17 @@ public final class StandardsEvents {
      */
     @SubscribeEvent
     static void onPowerToolUse(
-            net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
+            net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
         firePowerTool(event, event.getEntity(), event.getHand());
     }
 
     @SubscribeEvent
     static void onPowerToolUseOnBlock(
-            net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+            net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
         firePowerTool(event, event.getEntity(), event.getHand());
     }
 
-    private static void firePowerTool(net.neoforged.bus.api.Event event,
+    private static void firePowerTool(net.minecraftforge.eventbus.api.Event event,
             net.minecraft.world.entity.player.Player who,
             net.minecraft.world.InteractionHand hand) {
         if (!StandardsConfig.ENABLE_POWERTOOL.get()
@@ -765,13 +767,14 @@ public final class StandardsEvents {
             return;
         }
         if (com.sablednah.standards.neoforge.commands.PowerToolCommand.use(player)
-                && event instanceof net.neoforged.bus.api.ICancellableEvent cancellable) {
-            cancellable.setCanceled(true);
+                && event.isCancelable()) {
+            // Forge 47 marks cancellable events with @Cancelable rather than an interface.
+            event.setCanceled(true);
         }
     }
 
     @SubscribeEvent
-    static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+    static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent event) {
         StandardsGroupProvider.uninstall();
         com.sablednah.standards.neoforge.permissions.PermissionRoles.uninstall();
     }
@@ -843,7 +846,7 @@ public final class StandardsEvents {
      */
     @SubscribeEvent
     static void onProjectileImpact(
-            net.neoforged.neoforge.event.entity.ProjectileImpactEvent event) {
+            net.minecraftforge.event.entity.ProjectileImpactEvent event) {
         if (!StandardsConfig.VANISH_INVULNERABLE.get()) return;
         if (event.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult hit
                 && hit.getEntity() instanceof ServerPlayer target
@@ -860,7 +863,7 @@ public final class StandardsEvents {
      * the way back to the corpse to everyone silently removes the cost.
      */
     @SubscribeEvent
-    static void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+    static void onDeath(net.minecraftforge.event.entity.living.LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         // A corpse is not in combat, and a respawning player who cannot get home is being
         // punished for having already lost.

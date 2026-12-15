@@ -25,9 +25,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.server.permission.PermissionAPI;
 
 /**
  * A headless smoke test, dormant unless {@code -Dstandards.selftest=true}.
@@ -72,6 +72,7 @@ public final class SelfTest {
         checkToggleLogic();
         checkStateSentence();
         checkVanishGate();
+        checkVanishTold();
         checkFireGate();
         checkTopCeiling();
         checkChatLine();
@@ -111,6 +112,7 @@ public final class SelfTest {
         checkWorldLanding(server);
         checkPermissionStore(server);
         checkWaypointRoundTrip(server);
+        checkSavedDataAdapter(server);
 
         if (failures.isEmpty()) {
             Standards.LOGGER.info("=== Standards self-test PASSED ({} checks) ===", checks);
@@ -264,6 +266,33 @@ public final class SelfTest {
         check("three states use a comma then and",
                 StandardsEvents.joinStates(List.of("vanished", "in god mode", "flying"))
                         .equals("vanished, in god mode and flying"));
+    }
+
+    /**
+     * The body follows the tab list. A viewer whose tab list we have emptied of vanished players
+     * must not be sent their bodies either — the client drops a player spawn that arrives before
+     * the tab entry, and the tracker never resends it — so the see-through check answers from
+     * {@code Vanish.TOLD} before it asks the live permission.
+     *
+     * <p>The viewer is offline on purpose: the live fallback says "not hidden" for anybody it
+     * cannot find, so only an answer read from what was told can make the first check pass. The
+     * packets themselves need a client and are not reachable here — see {@code Vanish.TOLD}.</p>
+     */
+    private void checkVanishTold() {
+        UUID subject = UUID.nameUUIDFromBytes("selftest-told-subject".getBytes());
+        UUID viewer = UUID.nameUUIDFromBytes("selftest-told-viewer".getBytes());
+        try {
+            VanishGate.hold(subject, "selftest", true);
+            Vanish.recordTold(viewer, false);
+            check("a viewer whose tab list was emptied of the vanished is not shown their bodies",
+                    VanishGate.hidden(subject, viewer));
+            Vanish.recordTold(viewer, true);
+            check("...and one whose tab list lists them is",
+                    !VanishGate.hidden(subject, viewer));
+        } finally {
+            VanishGate.hold(subject, "selftest", false);
+            Vanish.recordTold(viewer, null);
+        }
     }
 
     /**
@@ -1012,8 +1041,8 @@ public final class SelfTest {
         // By registry id rather than a constant: the constants moved to EntityTypes on 26.2, and
         // this line is the same on every branch.
         var zombie = (net.minecraft.world.entity.LivingEntity) net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
-                .getValue(net.minecraft.resources.Identifier.withDefaultNamespace("zombie"))
-                .create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+                .get(new net.minecraft.resources.ResourceLocation("zombie"))
+                .create(level);
         check("starving does not cancel a warmup", !Teleports.cancelsWarmup(sources.starve(), true, false));
         check("...nor falling", !Teleports.cancelsWarmup(sources.fall(), true, false));
         check("...nor freezing", !Teleports.cancelsWarmup(sources.freeze(), true, false));
@@ -1302,8 +1331,8 @@ public final class SelfTest {
             }
         }
         check("actions are ordered by priority, highest first", descending);
-        check("...so the highest is at the front", all.getFirst().priority()
-                >= all.getLast().priority());
+        check("...so the highest is at the front", all.get(0).priority()
+                >= all.get(all.size() - 1).priority());
 
         // Every registered action must name a command that actually parses. A button whose command
         // does not parse renders a red error for everybody who clicks it, and that is exactly the
@@ -1322,7 +1351,7 @@ public final class SelfTest {
         int before = all.size();
         com.sablednah.standards.api.actions.Actions.register(
                 new com.sablednah.standards.api.actions.Action("fly", 1,
-                        net.minecraft.resources.Identifier.withDefaultNamespace("stone"),
+                        new net.minecraft.resources.ResourceLocation("stone"),
                         "msg.toggle.fly", "fly", p -> true));
         check("a duplicate action id is refused",
                 com.sablednah.standards.api.actions.Actions.all().size() == before);
@@ -1349,8 +1378,7 @@ public final class SelfTest {
      * have to be edited every time a button is added, which is how a test stops being read.</p>
      */
     private void checkCapabilityPayload() {
-        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(
-                io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY);
+        var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         CapabilitiesPayload sent = new CapabilitiesPayload(
                 java.util.Set.of("fly", "god", "home"),
                 java.util.Set.of("fly"),
@@ -1376,8 +1404,7 @@ public final class SelfTest {
 
         // Empty is the ordinary case for a player with nothing granted, and an encoder that only
         // works with content is a crash on the first restricted player who logs in.
-        var empty = new net.minecraft.network.RegistryFriendlyByteBuf(
-                io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY);
+        var empty = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         CapabilitiesPayload none = new CapabilitiesPayload(
                 java.util.Set.of(), java.util.Set.of(), java.util.Map.of(), java.util.Map.of());
         CapabilitiesPayload.CODEC.encode(empty, none);
@@ -1398,7 +1425,7 @@ public final class SelfTest {
      * rather than a stand-in: a hand-built fake would test our idea of one.</p>
      */
     private void checkFakePlayerNet(MinecraftServer server) {
-        var fake = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(server.overworld());
+        var fake = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(server.overworld());
         try {
             check("Net.listening says no to a fake player",
                     !Net.listening(fake, CapabilitiesPayload.TYPE));
@@ -1771,11 +1798,11 @@ public final class SelfTest {
         if (nether == null) {
             return; // a pack without the Nether has nothing to prove here
         }
-        int roof = nether.getMinY() + nether.dimensionType().logicalHeight();
+        int roof = nether.getMinBuildHeight() + nether.dimensionType().logicalHeight();
         double landed = com.sablednah.standards.neoforge.commands.WorldCommands
                 .landingY(200.0, nether);
         check("a Y above the Nether's logical height is brought below it", landed < roof);
-        check("...and not below the world either", landed > nether.getMinY());
+        check("...and not below the world either", landed > nether.getMinBuildHeight());
 
         // The other direction: a Y that is already fine must be left exactly alone, or the
         // command stops keeping your coordinates, which is the only reason it exists.
@@ -1863,7 +1890,7 @@ public final class SelfTest {
         // Both clocks given means BOTH must pass — the stricter half must not be decorative.
         var rule = both.orElseThrow();
         StandardsData data = StandardsData.get(
-                net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
+                net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer());
         UUID who = UUID.nameUUIDFromBytes("selftest-promotion".getBytes());
         // Both clocks are PERSISTED, so a previous run's minutes are still here. Without this the
         // second run of the self-test starts already qualified and the "not yet" assertions fail —
@@ -1908,7 +1935,7 @@ public final class SelfTest {
     private void checkPromotionMoves(StandardsData data, UUID who, long now,
             List<com.sablednah.standards.neoforge.permissions.Promotions.Rule> rules) {
         var store = com.sablednah.standards.neoforge.permissions.PermissionStore.get(
-                net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
+                net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer());
         String from = "selftest-guest";
         String to = "selftest-regular";
         var rule = rules.get(0);
@@ -2118,10 +2145,9 @@ public final class SelfTest {
     /** Safe landing has to say no. A search that always finds somewhere is not a safety check. */
     private void checkSafeLoc(MinecraftServer server) {
         ServerLevel overworld = server.overworld();
-        // 1.21.11 moved world spawn behind LevelData.RespawnData — there is no
-        // getSharedSpawnPos() any more. Worth knowing: it is the same rename family as
-        // ResourceLocation -> Identifier, and it will bite again on the next port.
-        BlockPos spawn = overworld.getRespawnData().globalPos().pos();
+        // 1.21.1 still has getSharedSpawnPos(); 1.21.11 moved world spawn behind
+        // LevelData.RespawnData. Same rename family as ResourceLocation -> Identifier.
+        BlockPos spawn = overworld.getSharedSpawnPos();
         // Force the chunk: an unloaded chunk answers block queries with defaults, and a probe that
         // skips this proves nothing about the world it thinks it is reading.
         overworld.getChunkAt(spawn);
@@ -2140,14 +2166,14 @@ public final class SelfTest {
                         + " below=" + overworld.getBlockState(ground.below()) + "]",
                 SafeLoc.find(overworld, ground).isPresent());
 
-        BlockPos deepUnderground = new BlockPos(spawn.getX(), overworld.getMinY() + 1, spawn.getZ());
+        BlockPos deepUnderground = new BlockPos(spawn.getX(), overworld.getMinBuildHeight() + 1, spawn.getZ());
         overworld.getChunkAt(deepUnderground);
         check("refuses solid bedrock", SafeLoc.find(overworld, deepUnderground).isEmpty()
                 || SafeLoc.isSafe(overworld, SafeLoc.find(overworld, deepUnderground).orElseThrow()));
 
         // A flying traveller needs no floor. Without this, anywhere you flew is somewhere you can
         // never return to — the whole back trail of a flying player is unreachable.
-        BlockPos midAir = new BlockPos(spawn.getX(), overworld.getMaxY() - 2, spawn.getZ());
+        BlockPos midAir = new BlockPos(spawn.getX(), overworld.getMaxBuildHeight() - 1 - 2, spawn.getZ());
         overworld.getChunkAt(midAir);
         check("open sky is not safe to stand in",
                 !SafeLoc.isSafe(overworld, midAir, true));
@@ -2429,6 +2455,37 @@ public final class SelfTest {
             Standards.LOGGER.info("  ✓ {}", what);
         } else {
             failures.add(what);
+        }
+    }
+
+    /**
+     * <b>1.21.1 only.</b> Every store goes through {@code compat.SavedDataType}, which rebuilds
+     * 1.21.11's codec-driven saved data on 1.21.1's {@code save(CompoundTag)} API. The self-test
+     * run is killed, never stopped, so nothing else here ever writes a store and reads it back - and
+     * a store that writes something it cannot read loads as a brand new world, silently. So: the
+     * real save, the real read, and the second save must say the same thing.
+     */
+    private void checkSavedDataAdapter(MinecraftServer server) {
+        roundTrip("standards", StandardsData.TYPE, StandardsData.get(server));
+        roundTrip("standards_playtime", Playtime.TYPE, Playtime.get(server));
+        roundTrip("standards_kits", Kits.TYPE, Kits.get(server));
+        roundTrip("standards_mail", Mailbox.TYPE, Mailbox.get(server));
+        roundTrip("standards_mutes", Mutes.TYPE, Mutes.get(server));
+        roundTrip("standards_groups", StandardsGroups.TYPE, StandardsGroups.get(server));
+        roundTrip("standards_permissions", com.sablednah.standards.neoforge.permissions.PermissionStore.TYPE,
+                com.sablednah.standards.neoforge.permissions.PermissionStore.get(server));
+    }
+
+    private <T extends net.minecraft.world.level.saveddata.SavedData> void roundTrip(String label,
+            com.sablednah.standards.neoforge.compat.SavedDataType<T> type, T live) {
+        try {
+            var first = type.save(live, new net.minecraft.nbt.CompoundTag());
+            T reread = type.read(first.copy());
+            var second = type.save(reread, new net.minecraft.nbt.CompoundTag());
+            check(label + " saves, reads back and saves the same (" + first.size() + " keys)",
+                    first.equals(second) && reread != live);
+        } catch (RuntimeException e) {
+            check(label + " survives a save and read: " + e.getMessage(), false);
         }
     }
 }

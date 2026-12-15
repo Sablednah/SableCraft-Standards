@@ -1,0 +1,10 @@
+#!/bin/sh
+# A no-op lshw, put first on PATH for the 1.20.1 dev runs under WSL only (see build.gradle).
+#
+# Minecraft 1.20.1's server main() builds a crash-report system summary at START-UP
+# (CrashReport.preload), and its graphics-card probe (oshi) runs `lshw -C display`. On WSL2 that
+# crawls the virtual Hyper-V PCI bus one sysfs config file at a time at full CPU: measured
+# 2026-12-14, over ten minutes and not finished, with the server sat silent after "Launching
+# target" - which reads as a hang in the mod. The probe only fills a line of a report header, so
+# answering "no display hardware" costs nothing. Newer lines do not probe this way.
+exit 0

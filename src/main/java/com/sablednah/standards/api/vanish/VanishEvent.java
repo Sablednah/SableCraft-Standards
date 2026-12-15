@@ -1,7 +1,7 @@
 package com.sablednah.standards.api.vanish;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.Event;
+import net.minecraftforge.eventbus.api.Event;
 
 /**
  * A player has vanished or reappeared.

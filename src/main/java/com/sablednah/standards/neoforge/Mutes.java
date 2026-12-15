@@ -13,7 +13,7 @@ import com.sablednah.standards.core.Duration;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import com.sablednah.standards.neoforge.compat.SavedDataType;
 
 /**
  * Who is muted, and until when.
@@ -59,6 +59,12 @@ public final class Mutes extends SavedData {
     public static final SavedDataType<Mutes> TYPE =
             new SavedDataType<>("standards_mutes", Mutes::new, CODEC, null);
 
+    /** 1.20.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
+        return TYPE.save(this, tag);
+    }
+
     private final Map<UUID, Mute> muted = new LinkedHashMap<>();
 
     private Mutes() {}
@@ -68,7 +74,7 @@ public final class Mutes extends SavedData {
     }
 
     public static Mutes get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     /**

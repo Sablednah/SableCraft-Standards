@@ -3,21 +3,25 @@ package com.sablednah.standards.mixin;
 import com.sablednah.standards.core.FireGate;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.FireBlock;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import net.minecraft.world.level.GameRules;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * The other half of "claimed land does not burn": fire reaching <b>in</b> from outside.
  *
- * <h2>Why {@link ServerLevelFireMixin} was not enough</h2>
+ * <h2>Why {@code ServerLevelFireMixin} was not enough</h2>
  *
  * <p>Found by playing it, which is the only way it could have been. {@code canSpreadFireAround} is
  * asked about the <b>burning block's own position</b>, so a fire standing in wilderness passes the
@@ -64,7 +68,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(FireBlock.class)
 public abstract class FireBlockMixin {
 
-    @Inject(method = "checkBurnOut", at = @At("HEAD"), cancellable = true)
+    // Forge 1.20.1 patches vanilla's checkBurnOut into tryCatchFire (same parameters, plus the face
+    // Forge added, which the other lines also have). A Forge-added method, so it has no SRG name.
+    // remap = false: Forge-added, so it is called tryCatchFire in production too, with no SRG name.
+    @Inject(method = "tryCatchFire", at = @At("HEAD"), cancellable = true, remap = false)
     private void standards$noBurnIntoClaims(Level level, BlockPos pos, int chance,
             RandomSource random, int age, Direction face, CallbackInfo ci) {
         if (FireGate.blocked(level, pos.getX(), pos.getY(), pos.getZ())) {
@@ -79,5 +86,26 @@ public abstract class FireBlockMixin {
         if (FireGate.blocked(level, pos.getX(), pos.getY(), pos.getZ())) {
             cir.setReturnValue(0);
         }
+    }
+
+    /**
+     * <b>Forge 1.20.1: the gate {@code ServerLevelFireMixin} holds on the 1.21.2+ lines.</b>
+     *
+     * <p>{@code ServerLevel.canSpreadFireAround} arrived in 1.21.2. Before it, {@code FireBlock.tick}
+     * asks the {@code doFireTick} gamerule directly, in the same place and around the same body: the
+     * spread loop and all six burn-out calls. Answering that read with {@code false} inside a claim
+     * is the same gate at the same position, and fire in a claim still never burns out.</p>
+     *
+     * <p>⚠ A {@code @Redirect}, because Forge 47 does not ship MixinExtras (the 1.21.1 line uses its
+     * chaining {@code @ModifyExpressionValue}). Two mods redirecting this same read cannot both
+     * apply; with {@code defaultRequire: 1} that is a loud start-up failure naming this mixin,
+     * never fire quietly burning claims again. If it is ever reported, bundle MixinExtras rather than
+     * dropping the require.</p>
+     */
+    @Redirect(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z"))
+    private boolean standards$noFireTickInClaims(GameRules rules, GameRules.Key<GameRules.BooleanValue> key,
+            BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        return rules.getBoolean(key) && !FireGate.blocked(level, pos.getX(), pos.getY(), pos.getZ());
     }
 }

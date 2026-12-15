@@ -1,6 +1,6 @@
 package com.sablednah.standards;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
  * Server-owner tuning.
@@ -23,118 +23,118 @@ import net.neoforged.neoforge.common.ModConfigSpec;
  */
 public final class StandardsConfig {
 
-    public static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    public static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
     // --- command switches ---
-    public static final ModConfigSpec.BooleanValue ENABLE_FLY;
-    public static final ModConfigSpec.BooleanValue ENABLE_GOD;
-    public static final ModConfigSpec.BooleanValue ENABLE_TOP;
-    public static final ModConfigSpec.BooleanValue ENABLE_JUMP;
-    public static final ModConfigSpec.BooleanValue ENABLE_BACK;
-    public static final ModConfigSpec.BooleanValue ENABLE_HOMES;
-    public static final ModConfigSpec.BooleanValue ENABLE_WARPS;
-    public static final ModConfigSpec.BooleanValue ENABLE_TPA;
-    public static final ModConfigSpec.BooleanValue ENABLE_VANISH;
-    public static final ModConfigSpec.BooleanValue ENABLE_SMITE;
-    public static final ModConfigSpec.BooleanValue VANISH_INVULNERABLE;
-    public static final ModConfigSpec.BooleanValue VANISH_PICKUP;
-    public static final ModConfigSpec.BooleanValue VANISH_TARGETED;
-    public static final ModConfigSpec.ConfigValue<String> STATION_ACCESS;
-    public static final ModConfigSpec.ConfigValue<String> BACK_ON_DEATH_ACCESS;
-    public static final ModConfigSpec.BooleanValue ENABLE_GROUPS;
-    public static final ModConfigSpec.BooleanValue PROTECT_CLAIMS_FROM_FIRE;
-    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> CHAT_GROUP_KINDS;
-    public static final ModConfigSpec.IntValue GROUP_INVITE_TIMEOUT;
-    public static final ModConfigSpec.IntValue GROUP_HOME_LIMIT;
-    public static final ModConfigSpec.BooleanValue GROUP_TP_SKIP_COOLDOWN;
-    public static final ModConfigSpec.BooleanValue GROUP_TP_SKIP_WARMUP;
-    public static final ModConfigSpec.ConfigValue<String> SERVER_GROUP;
-    public static final ModConfigSpec.BooleanValue SERVER_GROUP_REJOIN;
-    public static final ModConfigSpec.BooleanValue ENABLE_SPAWN;
-    public static final ModConfigSpec.BooleanValue ENABLE_SELFCARE;
-    public static final ModConfigSpec.BooleanValue ENABLE_SPEED;
-    public static final ModConfigSpec.BooleanValue ENABLE_BOTTOM;
-    public static final ModConfigSpec.BooleanValue ENABLE_SERVER_HEALTH;
-    public static final ModConfigSpec.BooleanValue ENABLE_KITS;
-    public static final ModConfigSpec.BooleanValue ENABLE_MAIL;
-    public static final ModConfigSpec.BooleanValue ENABLE_TP_OFFLINE;
-    public static final ModConfigSpec.BooleanValue ENABLE_AFK;
-    public static final ModConfigSpec.BooleanValue ENABLE_MESSAGING;
-    public static final ModConfigSpec.BooleanValue ENABLE_MODERATION;
-    public static final ModConfigSpec.BooleanValue ENABLE_STATIONS;
-    public static final ModConfigSpec.BooleanValue ENABLE_ECONOMY;
-    public static final ModConfigSpec.BooleanValue ENABLE_NICK;
-    public static final ModConfigSpec.BooleanValue ENABLE_ITEM;
-    public static final ModConfigSpec.BooleanValue ENABLE_ADMIN_TP;
-    public static final ModConfigSpec.BooleanValue ENABLE_MOTD;
-    public static final ModConfigSpec.BooleanValue ENABLE_BUTCHER;
-    public static final ModConfigSpec.BooleanValue ENABLE_ITEM_TOOLS;
-    public static final ModConfigSpec.BooleanValue ENABLE_POWERTOOL;
-    public static final ModConfigSpec.BooleanValue ENABLE_WHERE;
-    public static final ModConfigSpec.BooleanValue ENABLE_WORLD;
-    public static final ModConfigSpec.BooleanValue ENABLE_SUDO;
-    public static final ModConfigSpec.BooleanValue ENABLE_PLAYTIME;
-    public static final ModConfigSpec.IntValue NICK_MAX_LENGTH;
-    public static final ModConfigSpec.ConfigValue<String> NICK_PREFIX;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_FLY;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_GOD;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_TOP;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_JUMP;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_BACK;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_HOMES;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_WARPS;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_TPA;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_VANISH;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_SMITE;
+    public static final ForgeConfigSpec.BooleanValue VANISH_INVULNERABLE;
+    public static final ForgeConfigSpec.BooleanValue VANISH_PICKUP;
+    public static final ForgeConfigSpec.BooleanValue VANISH_TARGETED;
+    public static final ForgeConfigSpec.ConfigValue<String> STATION_ACCESS;
+    public static final ForgeConfigSpec.ConfigValue<String> BACK_ON_DEATH_ACCESS;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_GROUPS;
+    public static final ForgeConfigSpec.BooleanValue PROTECT_CLAIMS_FROM_FIRE;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> CHAT_GROUP_KINDS;
+    public static final ForgeConfigSpec.IntValue GROUP_INVITE_TIMEOUT;
+    public static final ForgeConfigSpec.IntValue GROUP_HOME_LIMIT;
+    public static final ForgeConfigSpec.BooleanValue GROUP_TP_SKIP_COOLDOWN;
+    public static final ForgeConfigSpec.BooleanValue GROUP_TP_SKIP_WARMUP;
+    public static final ForgeConfigSpec.ConfigValue<String> SERVER_GROUP;
+    public static final ForgeConfigSpec.BooleanValue SERVER_GROUP_REJOIN;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_SPAWN;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_SELFCARE;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_SPEED;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_BOTTOM;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_SERVER_HEALTH;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_KITS;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_MAIL;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_TP_OFFLINE;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_AFK;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_MESSAGING;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_MODERATION;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_STATIONS;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_ECONOMY;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_NICK;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_ITEM;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_ADMIN_TP;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_MOTD;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_BUTCHER;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_ITEM_TOOLS;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_POWERTOOL;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_WHERE;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_WORLD;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_SUDO;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_PLAYTIME;
+    public static final ForgeConfigSpec.IntValue NICK_MAX_LENGTH;
+    public static final ForgeConfigSpec.ConfigValue<String> NICK_PREFIX;
 
     // --- teleporting ---
-    public static final ModConfigSpec.IntValue TELEPORT_WARMUP;
-    public static final ModConfigSpec.BooleanValue WARMUP_CANCEL_ON_MOVE;
-    public static final ModConfigSpec.BooleanValue WARMUP_CANCEL_ON_DAMAGE;
-    public static final ModConfigSpec.BooleanValue WARMUP_CANCEL_ON_WORLD_DAMAGE;
-    public static final ModConfigSpec.IntValue COMBAT_PVP_SECONDS;
-    public static final ModConfigSpec.IntValue COMBAT_PVE_SECONDS;
-    public static final ModConfigSpec.IntValue COMBAT_SKILL_SECONDS;
-    public static final ModConfigSpec.BooleanValue COMBAT_PVP_BLOCKS_TELEPORT;
-    public static final ModConfigSpec.BooleanValue COMBAT_PVE_BLOCKS_TELEPORT;
-    public static final ModConfigSpec.BooleanValue COMBAT_SKILL_BLOCKS_TELEPORT;
-    public static final ModConfigSpec.BooleanValue COMBAT_CLEAR_ON_DEATH;
-    public static final ModConfigSpec.BooleanValue COMBAT_LOG;
-    public static final ModConfigSpec.IntValue TELEPORT_COOLDOWN;
-    public static final ModConfigSpec.IntValue TPA_TIMEOUT;
-    public static final ModConfigSpec.BooleanValue TPA_FOLLOW_TARGET;
-    public static final ModConfigSpec.IntValue BACK_HISTORY;
-    public static final ModConfigSpec.BooleanValue BACK_ON_DEATH;
-    public static final ModConfigSpec.IntValue SAFE_LOC_SEARCH;
-    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> TOP_BARRIERS;
+    public static final ForgeConfigSpec.IntValue TELEPORT_WARMUP;
+    public static final ForgeConfigSpec.BooleanValue WARMUP_CANCEL_ON_MOVE;
+    public static final ForgeConfigSpec.BooleanValue WARMUP_CANCEL_ON_DAMAGE;
+    public static final ForgeConfigSpec.BooleanValue WARMUP_CANCEL_ON_WORLD_DAMAGE;
+    public static final ForgeConfigSpec.IntValue COMBAT_PVP_SECONDS;
+    public static final ForgeConfigSpec.IntValue COMBAT_PVE_SECONDS;
+    public static final ForgeConfigSpec.IntValue COMBAT_SKILL_SECONDS;
+    public static final ForgeConfigSpec.BooleanValue COMBAT_PVP_BLOCKS_TELEPORT;
+    public static final ForgeConfigSpec.BooleanValue COMBAT_PVE_BLOCKS_TELEPORT;
+    public static final ForgeConfigSpec.BooleanValue COMBAT_SKILL_BLOCKS_TELEPORT;
+    public static final ForgeConfigSpec.BooleanValue COMBAT_CLEAR_ON_DEATH;
+    public static final ForgeConfigSpec.BooleanValue COMBAT_LOG;
+    public static final ForgeConfigSpec.IntValue TELEPORT_COOLDOWN;
+    public static final ForgeConfigSpec.IntValue TPA_TIMEOUT;
+    public static final ForgeConfigSpec.BooleanValue TPA_FOLLOW_TARGET;
+    public static final ForgeConfigSpec.IntValue BACK_HISTORY;
+    public static final ForgeConfigSpec.BooleanValue BACK_ON_DEATH;
+    public static final ForgeConfigSpec.IntValue SAFE_LOC_SEARCH;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> TOP_BARRIERS;
 
     // --- homes ---
-    public static final ModConfigSpec.IntValue DEFAULT_HOME_LIMIT;
-    public static final ModConfigSpec.IntValue MAX_HOME_LIMIT_NODE;
+    public static final ForgeConfigSpec.IntValue DEFAULT_HOME_LIMIT;
+    public static final ForgeConfigSpec.IntValue MAX_HOME_LIMIT_NODE;
 
     // --- economy ---
-    public static final ModConfigSpec.DoubleValue STARTING_BALANCE;
-    public static final ModConfigSpec.ConfigValue<String> CURRENCY_SINGULAR;
-    public static final ModConfigSpec.ConfigValue<String> CURRENCY_PLURAL;
-    public static final ModConfigSpec.ConfigValue<String> CURRENCY_SYMBOL;
-    public static final ModConfigSpec.BooleanValue CURRENCY_SYMBOL_BEFORE;
-    public static final ModConfigSpec.IntValue CURRENCY_DECIMALS;
-    public static final ModConfigSpec.BooleanValue ALLOW_NEGATIVE_BALANCE;
-    public static final ModConfigSpec.BooleanValue PREFER_OWN_LEDGER;
-    public static final ModConfigSpec.BooleanValue ENABLE_REPUTATION;
-    public static final ModConfigSpec.BooleanValue PREFER_OWN_REPUTATION;
-    public static final ModConfigSpec.IntValue REPUTATION_MIN;
-    public static final ModConfigSpec.IntValue REPUTATION_MAX;
-    public static final ModConfigSpec.BooleanValue REPUTATION_LOG;
-    public static final ModConfigSpec.IntValue REPTOP_SIZE;
-    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> REPUTATION_BANDS;
-    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> REPUTATION_STANDING_BANDS;
-    public static final ModConfigSpec.IntValue BALTOP_SIZE;
-    public static final ModConfigSpec.DoubleValue MAX_SPEED;
-    public static final ModConfigSpec.IntValue AFK_AFTER_SECONDS;
-    public static final ModConfigSpec.IntValue AFK_KICK_SECONDS;
-    public static final ModConfigSpec.BooleanValue AFK_ANNOUNCE;
-    public static final ModConfigSpec.IntValue MAIL_LIMIT;
+    public static final ForgeConfigSpec.DoubleValue STARTING_BALANCE;
+    public static final ForgeConfigSpec.ConfigValue<String> CURRENCY_SINGULAR;
+    public static final ForgeConfigSpec.ConfigValue<String> CURRENCY_PLURAL;
+    public static final ForgeConfigSpec.ConfigValue<String> CURRENCY_SYMBOL;
+    public static final ForgeConfigSpec.BooleanValue CURRENCY_SYMBOL_BEFORE;
+    public static final ForgeConfigSpec.IntValue CURRENCY_DECIMALS;
+    public static final ForgeConfigSpec.BooleanValue ALLOW_NEGATIVE_BALANCE;
+    public static final ForgeConfigSpec.BooleanValue PREFER_OWN_LEDGER;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_REPUTATION;
+    public static final ForgeConfigSpec.BooleanValue PREFER_OWN_REPUTATION;
+    public static final ForgeConfigSpec.IntValue REPUTATION_MIN;
+    public static final ForgeConfigSpec.IntValue REPUTATION_MAX;
+    public static final ForgeConfigSpec.BooleanValue REPUTATION_LOG;
+    public static final ForgeConfigSpec.IntValue REPTOP_SIZE;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> REPUTATION_BANDS;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> REPUTATION_STANDING_BANDS;
+    public static final ForgeConfigSpec.IntValue BALTOP_SIZE;
+    public static final ForgeConfigSpec.DoubleValue MAX_SPEED;
+    public static final ForgeConfigSpec.IntValue AFK_AFTER_SECONDS;
+    public static final ForgeConfigSpec.IntValue AFK_KICK_SECONDS;
+    public static final ForgeConfigSpec.BooleanValue AFK_ANNOUNCE;
+    public static final ForgeConfigSpec.IntValue MAIL_LIMIT;
     // --- built-in permissions ---
-    public static final ModConfigSpec.ConfigValue<String> DEFAULT_PERMISSION_GROUP;
-    public static final ModConfigSpec.BooleanValue PUBLISH_PERMISSION_ROLES;
-    public static final ModConfigSpec.ConfigValue<String> STARTING_GROUP;
-    public static final ModConfigSpec.BooleanValue ENABLE_PROMOTIONS;
-    public static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> PROMOTIONS;
+    public static final ForgeConfigSpec.ConfigValue<String> DEFAULT_PERMISSION_GROUP;
+    public static final ForgeConfigSpec.BooleanValue PUBLISH_PERMISSION_ROLES;
+    public static final ForgeConfigSpec.ConfigValue<String> STARTING_GROUP;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_PROMOTIONS;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> PROMOTIONS;
 
-    public static final ModConfigSpec.ConfigValue<String> CHAT_FORMAT;
-    public static final ModConfigSpec.ConfigValue<String> CHAT_AFFIX_SEPARATOR;
-    public static final ModConfigSpec.BooleanValue CHAT_ALWAYS_FORMAT;
+    public static final ForgeConfigSpec.ConfigValue<String> CHAT_FORMAT;
+    public static final ForgeConfigSpec.ConfigValue<String> CHAT_AFFIX_SEPARATOR;
+    public static final ForgeConfigSpec.BooleanValue CHAT_ALWAYS_FORMAT;
 
     static {
         BUILDER.comment("Which command families exist at all. Turning one off unregisters its",
@@ -488,7 +488,6 @@ public final class StandardsConfig {
                         "a mod that is not installed. Empty the list to scan through anything.")
                 .defineListAllowEmpty("topBarriers",
                         java.util.List.of("minecraft:bedrock", "minecraft:barrier"),
-                        () -> "minecraft:bedrock",
                         o -> o instanceof String);
         MAX_SPEED = BUILDER
                 .comment("Ceiling for /speed, as a multiple of normal. Above roughly 10 the",
@@ -551,7 +550,6 @@ public final class StandardsConfig {
                         "that silently drops the styling is a bug found on somebody else's server.")
                 .defineListAllowEmpty("groupTagKinds",
                         java.util.List.of("standards:group"),
-                        () -> "standards:group",
                         o -> o instanceof String);
         BUILDER.pop();
 
@@ -668,7 +666,6 @@ public final class StandardsConfig {
                 .defineList("bands",
                         java.util.List.of("-100:hostile", "-40:wary", "-10:uneasy",
                                 "10:neutral", "40:friendly", "80:trusted"),
-                        () -> "0:name",
                         o -> o instanceof String str && str.matches("-?\\d+:.+"));
         REPUTATION_STANDING_BANDS = BUILDER
                 .comment("Per-standing overrides for the words above, as 'standing/threshold:name'.",
@@ -678,7 +675,6 @@ public final class StandardsConfig {
                         "Empty by default, which means every standing uses the same words.",
                         "  Example: the_hospital/-100:blacklisted, the_hospital/50:on the rota")
                 .defineList("standingBands", java.util.List.of(),
-                        () -> "standing/0:name",
                         o -> o instanceof String str && str.matches("[^/]+/-?\\d+:.+"));
         BUILDER.pop();
 
@@ -703,7 +699,7 @@ public final class StandardsConfig {
                         "permissions mod.",
                         "",
                         "IT IS OFF UNLESS YOU CHOOSE IT, and not here. NeoForge owns that switch:",
-                        "set permissionHandler = \"standards:permissions\" in neoforge-server.toml.",
+                        "set permissionHandler = \"standards:permissions\" in forge-server.toml.",
                         "Leave it alone and LuckPerms — or whatever else you run — is untouched,",
                         "and /rank is not registered at all.",
                         "",
@@ -758,12 +754,11 @@ public final class StandardsConfig {
                         "nothing; LuckPerms has 'tracks' for the same job.")
                 .defineListAllowEmpty("promotions",
                         java.util.List.of(),
-                        () -> "guest -> regular after 24h and 2h played",
                         o -> o instanceof String);
         BUILDER.pop();
     }
 
-    public static final ModConfigSpec SPEC = BUILDER.build();
+    public static final ForgeConfigSpec SPEC = BUILDER.build();
 
     private StandardsConfig() {}
 }

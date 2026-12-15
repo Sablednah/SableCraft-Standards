@@ -1,8 +1,8 @@
 package com.sablednah.standards.api.combat;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.Event;
-import net.neoforged.bus.api.ICancellableEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.Cancelable;
 
 /**
  * Fired before a combat tag lands, so somebody closer to the truth can change it.
@@ -30,7 +30,9 @@ import net.neoforged.bus.api.ICancellableEvent;
  * <p>Cancelling it means <b>no tag at all</b> — for an arena plugin, a duel that should not lock
  * anybody out of anything, or a damage type a server has decided is not combat.</p>
  */
-public class CombatTagEvent extends Event implements ICancellableEvent {
+// Forge 47: cancellable by annotation; NeoForge uses the ICancellableEvent interface.
+@Cancelable
+public class CombatTagEvent extends Event {
 
     private final ServerPlayer player;
     private final String source;

@@ -6,8 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.client.event.ScreenEvent;
 
 import com.sablednah.standards.Standards;
 
@@ -82,7 +82,7 @@ public final class PanelHost {
      * second access transformer. {@code RecipeBookComponent} is public, and so are
      * {@code isVisible()} and {@code updateScreenPosition(...)}.</p>
      */
-    private static net.minecraft.client.gui.screens.recipebook.RecipeBookComponent<?> recipeBook;
+    private static net.minecraft.client.gui.screens.recipebook.RecipeBookComponent recipeBook;
 
     /**
      * Whether somebody <em>else</em> is holding the inventory somewhere of their own choosing.
@@ -436,7 +436,7 @@ public final class PanelHost {
             // Only cancelled if the pane says it used the scroll. A pane with nothing to scroll
             // must not silently swallow the wheel — that is a bug in a mod that looks unrelated.
             if (showing.panel().mouseScrolled(event.getMouseX(), event.getMouseY(),
-                    event.getScrollDeltaY())) {
+                    event.getScrollDelta())) {
                 event.setCanceled(true);
             }
         } catch (RuntimeException | LinkageError e) {
@@ -468,7 +468,7 @@ public final class PanelHost {
                 recipeButton = button;
                 recipeButtonOffset = button.getX() - screen.getGuiLeft();
             } else if (listener
-                    instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookComponent<?> b) {
+                    instanceof net.minecraft.client.gui.screens.recipebook.RecipeBookComponent b) {
                 recipeBook = b;
             }
         }

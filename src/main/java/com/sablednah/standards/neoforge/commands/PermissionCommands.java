@@ -27,8 +27,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
+import net.minecraftforge.server.permission.PermissionAPI;
+import net.minecraftforge.server.permission.nodes.PermissionNode;
 
 /**
  * {@code /perm} — the built-in permission handler's editor.
@@ -52,7 +52,7 @@ import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
  * <p>The whole tree is gated on {@link StandardsPermissionHandler#isActive()}. A server running
  * LuckPerms would otherwise get a command that accepts every edit, reports success and changes
  * nothing, because the store it writes to is not the one being read — the worst shape a command
- * can have. Decision 7, applied to something that is chosen in {@code neoforge-server.toml} rather
+ * can have. Decision 7, applied to something that is chosen in {@code forge-server.toml} rather
  * than in our own config.</p>
  *
  * <p>Note the predicate is evaluated per source rather than at registration: the active handler is

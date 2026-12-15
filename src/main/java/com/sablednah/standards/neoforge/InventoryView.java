@@ -1,7 +1,6 @@
 package com.sablednah.standards.neoforge;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -139,7 +138,8 @@ public final class InventoryView implements Container {
 
     private static ItemStack pane(String label) {
         ItemStack stack = new ItemStack(Items.GRAY_STAINED_GLASS_PANE);
-        stack.set(DataComponents.CUSTOM_NAME,
+        // 1.20.1: a name is NBT under display.Name (data components are 1.20.5+).
+        stack.setHoverName(
                 Component.literal(label).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         return stack;
     }

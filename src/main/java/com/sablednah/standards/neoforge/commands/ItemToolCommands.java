@@ -13,11 +13,9 @@ import com.sablednah.standards.neoforge.StandardsPermissions;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemLore;
 
 /**
  * The small tools that act on what you are holding: {@code /repair}, {@code /more},
@@ -151,7 +149,7 @@ public final class ItemToolCommands {
             }
             for (int b = a + 1; b < inventory.getContainerSize(); b++) {
                 ItemStack from = inventory.getItem(b);
-                if (from.isEmpty() || !ItemStack.isSameItemSameComponents(into, from)) {
+                if (from.isEmpty() || !ItemStack.isSameItemSameTags(into, from)) {
                     continue;
                 }
                 int room = into.getMaxStackSize() - into.getCount();
@@ -222,14 +220,17 @@ public final class ItemToolCommands {
         }
         String raw = StringArgumentType.getString(ctx, "name");
         if ("-".equals(raw.trim())) {
-            held.remove(DataComponents.CUSTOM_NAME);
+            held.resetHoverName();
             Feedback.chat(player, Lang.get("msg.item.name_cleared"));
             return 1;
         }
-        held.set(DataComponents.CUSTOM_NAME, Feedback.colored(raw));
+        held.setHoverName(Feedback.colored(raw));
         Feedback.chat(player, Lang.fmt("msg.item.named", "name", raw));
         return 1;
     }
+
+    /** ItemLore.MAX_LINES on 1.20.5+, which this line predates. */
+    private static final int MAX_LORE_LINES = 256;
 
     public static LiteralArgumentBuilder<CommandSourceStack> itemLore() {
         return Commands.literal("itemlore")
@@ -257,22 +258,27 @@ public final class ItemToolCommands {
             return 0;
         }
         if (line == null) {
-            held.remove(DataComponents.LORE);
+            net.minecraft.nbt.CompoundTag display = held.getTagElement(ItemStack.TAG_DISPLAY);
+            if (display != null) {
+                display.remove(ItemStack.TAG_LORE);
+            }
             Feedback.chat(player, Lang.get("msg.item.lore_cleared"));
             return 1;
         }
-        List<Component> lines = new ArrayList<>(
-                held.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines());
-        if (lines.size() >= ItemLore.MAX_LINES) {
+        // 1.20.1: lore is a list of JSON strings under display.Lore (ItemLore is 1.20.5+). The cap
+        // is the newer lines' ItemLore.MAX_LINES, so /itemlore refuses at the same count on each.
+        net.minecraft.nbt.ListTag lore = held.getOrCreateTagElement(ItemStack.TAG_DISPLAY)
+                .getList(ItemStack.TAG_LORE, net.minecraft.nbt.Tag.TAG_STRING);
+        if (lore.size() >= MAX_LORE_LINES) {
             Feedback.chat(player, Lang.fmt("msg.item.lore_full",
-                    "max", String.valueOf(ItemLore.MAX_LINES)));
+                    "max", String.valueOf(MAX_LORE_LINES)));
             return 0;
         }
-        lines.add(Feedback.colored(line));
-        held.set(DataComponents.LORE, new ItemLore(lines));
+        lore.add(net.minecraft.nbt.StringTag.valueOf(Component.Serializer.toJson(Feedback.colored(line))));
+        held.getOrCreateTagElement(ItemStack.TAG_DISPLAY).put(ItemStack.TAG_LORE, lore);
         Feedback.chat(player, Lang.fmt("msg.item.lore_added",
-                "count", String.valueOf(lines.size())));
-        return lines.size();
+                "count", String.valueOf(lore.size())));
+        return lore.size();
     }
 
     private ItemToolCommands() {}

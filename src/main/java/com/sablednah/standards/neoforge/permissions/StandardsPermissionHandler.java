@@ -17,15 +17,15 @@ import com.sablednah.standards.Standards;
 import com.sablednah.standards.StandardsConfig;
 import com.sablednah.standards.core.PermissionRules;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
-import net.neoforged.neoforge.server.permission.handler.IPermissionHandler;
-import net.neoforged.neoforge.server.permission.nodes.PermissionDynamicContext;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
-import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
+import net.minecraftforge.server.ServerLifecycleHooks;
+import net.minecraftforge.server.permission.PermissionAPI;
+import net.minecraftforge.server.permission.handler.IPermissionHandler;
+import net.minecraftforge.server.permission.nodes.PermissionDynamicContext;
+import net.minecraftforge.server.permission.nodes.PermissionNode;
+import net.minecraftforge.server.permission.nodes.PermissionTypes;
 
 /**
  * Standards' own permission handler — groups and grants for a server with no permissions mod.
@@ -34,7 +34,7 @@ import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
  *
  * <p>Worth stating first because the obvious framing is wrong. NeoForge's {@link PermissionAPI}
  * <em>is</em> the facade: handlers register themselves at {@code PermissionGatherEvent.Handler} and
- * the <b>server owner picks the active one</b> in {@code neoforge-server.toml} — an explicit
+ * the <b>server owner picks the active one</b> in {@code forge-server.toml} — an explicit
  * setting, not a priority contest. LuckPerms is one registrant among however many are installed,
  * and so is this. Standards already asks that facade for every check, which is exactly why it
  * behaves identically with LuckPerms and without it.</p>
@@ -79,8 +79,8 @@ import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
  */
 public final class StandardsPermissionHandler implements IPermissionHandler {
 
-    public static final Identifier IDENTIFIER =
-            Identifier.fromNamespaceAndPath(Standards.MODID, "permissions");
+    public static final ResourceLocation IDENTIFIER =
+            new ResourceLocation(Standards.MODID, "permissions");
 
     /** What {@link PermissionRules} calls the player's own tier, and what {@code /rank} prints. */
     public static final String SELF_SCOPE = "you";
@@ -94,7 +94,7 @@ public final class StandardsPermissionHandler implements IPermissionHandler {
     }
 
     @Override
-    public Identifier getIdentifier() {
+    public ResourceLocation getIdentifier() {
         return IDENTIFIER;
     }
 

@@ -16,7 +16,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import com.sablednah.standards.neoforge.compat.SavedDataType;
 
 /**
  * The server's ledger: homes, warps, and money.
@@ -101,6 +101,12 @@ public final class StandardsData extends SavedData {
     public static final SavedDataType<StandardsData> TYPE =
             new SavedDataType<>("standards", StandardsData::new, CODEC, null);
 
+    /** 1.20.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
+        return TYPE.save(this, tag);
+    }
+
     // --- live state ---
 
     /** owner → (lowercased home name → where). The display name is kept in the waypoint's key. */
@@ -170,7 +176,7 @@ public final class StandardsData extends SavedData {
 
     /** The single instance for this save. Stored on the overworld so there is one ledger. */
     public static StandardsData get(MinecraftServer server) {
-        StandardsData data = server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        StandardsData data = TYPE.get(server.overworld().getDataStorage());
         if (data.playtime == null) {
             data.playtime = Playtime.get(server);
             if (!data.playedMinutes.isEmpty()) {

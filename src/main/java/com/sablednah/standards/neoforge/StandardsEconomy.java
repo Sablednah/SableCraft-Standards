@@ -12,7 +12,7 @@ import com.sablednah.standards.api.economy.TransactionResult;
 import com.sablednah.standards.core.Money;
 
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import net.minecraftforge.server.ServerLifecycleHooks;
 
 /**
  * Standards' own ledger — the fallback economy, backed by {@link StandardsData}.

@@ -44,7 +44,8 @@ public final class ServerHealthCommand {
 
         // averageTickTimeNanos is what the server itself uses for its own tick report; TPS is that
         // capped at 20, because a server idling faster than 20 is not running at 40 TPS.
-        double msPerTick = server.getAverageTickTimeNanos() / 1_000_000.0D;
+        // 1.20.1 reports the average in milliseconds already (getAverageTickTimeNanos is 1.20.3+).
+        double msPerTick = server.getAverageTickTime();
         double tps = Math.min(20.0D, 1000.0D / Math.max(msPerTick, 0.0001D));
         sb.append("\n").append(Lang.fmt("msg.gc.tps",
                 "tps", String.format(java.util.Locale.ROOT, "%.1f", tps),
@@ -75,7 +76,7 @@ public final class ServerHealthCommand {
             }
             if (count > 0) {
                 sb.append("\n").append(Lang.fmt("msg.gc.dimension",
-                        "dimension", level.dimension().identifier().getPath(),
+                        "dimension", level.dimension().location().getPath(),
                         "entities", count,
                         "chunks", level.getChunkSource().getLoadedChunksCount()));
             }

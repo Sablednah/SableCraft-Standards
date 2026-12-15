@@ -48,12 +48,12 @@ public final class Reputation {
         PROVIDERS.add(provider);
         PROVIDERS.sort(Comparator.comparingInt(ReputationProvider::priority).reversed());
         LOG.info("Standards: reputation provider '{}' registered (priority {}); '{}' now holds it",
-                provider.name(), provider.priority(), PROVIDERS.getFirst().name());
+                provider.name(), provider.priority(), PROVIDERS.get(0).name());
     }
 
     /** The provider currently answering, if any. */
     public static synchronized Optional<ReputationProvider> provider() {
-        return PROVIDERS.isEmpty() ? Optional.empty() : Optional.of(PROVIDERS.getFirst());
+        return PROVIDERS.isEmpty() ? Optional.empty() : Optional.of(PROVIDERS.get(0));
     }
 
     /** Every registered provider, for diagnostics. */

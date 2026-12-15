@@ -1,0 +1,7 @@
+{
+  "_comment": "Forge 1.20.1 ONLY. Forge's ResourcePackLoader builds a mod's pack without injecting metadata, and Minecraft drops a pack with none: the log says only 'Missing metadata in pack mod:standards', and en_us.json (the key-binding names) silently vanishes. NeoForge synthesises it, which is why no other branch ships this file. pack_format 15 is 1.20.1's, from SharedConstants. Found by CityWorld, where the same absence cost 21 self-test failures.",
+  "pack": {
+    "description": "SableCraft Standards",
+    "pack_format": 15
+  }
+}

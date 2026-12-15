@@ -226,16 +226,16 @@ public class PlayerState {
 
     /** @param label what put this entry here, for {@code /back list}; empty if unknown. */
     public void pushBack(Waypoint where, boolean death, String label) {
-        back.addFirst(where);
-        backLabels.addFirst(label == null ? "" : label);
+        back.add(0, where);
+        backLabels.add(0, label == null ? "" : label);
         backWasDeath = death;
         if (death) {
             deathNotRecorded = false;
         }
         int limit = StandardsConfig.BACK_HISTORY.get();
         while (back.size() > limit) {
-            back.removeLast();
-            backLabels.removeLast();
+            back.remove(back.size() - 1);
+            backLabels.remove(backLabels.size() - 1);
         }
     }
 

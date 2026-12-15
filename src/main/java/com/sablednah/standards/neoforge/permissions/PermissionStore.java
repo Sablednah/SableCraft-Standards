@@ -14,7 +14,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.world.level.saveddata.SavedDataType;
+import com.sablednah.standards.neoforge.compat.SavedDataType;
 
 /**
  * Who is in which permission group, and what each group grants.
@@ -93,6 +93,12 @@ public final class PermissionStore extends SavedData {
     public static final SavedDataType<PermissionStore> TYPE =
             new SavedDataType<>("standards_permissions", PermissionStore::new, CODEC, null);
 
+    /** 1.20.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
+        return TYPE.save(this, tag);
+    }
+
     /** Lowercased name to the group, which remembers how it was capitalised. */
     private final Map<String, Entry> groups = new LinkedHashMap<>();
     private final Map<UUID, Holder> players = new LinkedHashMap<>();
@@ -109,7 +115,7 @@ public final class PermissionStore extends SavedData {
     }
 
     public static PermissionStore get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     private static String key(String name) {

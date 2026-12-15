@@ -1,8 +1,11 @@
 package com.sablednah.standards.neoforge;
 
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.network.PacketDistributor;
+
+import com.sablednah.standards.network.StandardsNetwork;
 
 /**
  * The one true clientbound send.
@@ -19,24 +22,29 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *
  * <p>(Found the hard way in LegendQuest, re-found in ZombieMod. Written down here before it can
  * be found a third time.)</p>
+ *
+ * <p><b>Forge 1.20.1:</b> a payload is a plain record on {@link StandardsNetwork#CHANNEL}, and
+ * "does the client have it" is {@code SimpleChannel.isRemotePresent}. Kept as a guard on this line
+ * too: Forge's send does not throw the way NeoForge's does, but a vanilla client is still sent a
+ * packet it can only log and drop, and the fake-player NPE below is the same on both.</p>
  */
 public final class Net {
 
-    public static boolean sendIfAble(ServerPlayer player, CustomPacketPayload payload) {
+    public static boolean sendIfAble(ServerPlayer player, Object payload) {
         // Returns whether it actually went, so a caller with a text fallback can drive it off what
         // HAPPENED rather than off a second, separately-fallible prediction. The send and its
         // guard are one call for the same reason: asking listening() and then sending separately
         // is two checks that can disagree, and when the screen fails to open there is then no way
         // to tell which of them was wrong.
-        if (listening(player, payload.type())) {
-            PacketDistributor.sendToPlayer(player, payload);
+        if (listening(player, StandardsNetwork.typeOf(payload))) {
+            StandardsNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), payload);
             return true;
         }
         return false;
     }
 
     /** Does this player have the mod installed? Decides whether a richer prompt is possible. */
-    public static boolean listening(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+    public static boolean listening(ServerPlayer player, ResourceLocation type) {
         // Asking hasChannel is itself the hazard, not the send. It reads a netty channel
         // attribute, and a NeoForge FakePlayer HAS a connection object — its FakeConnection simply
         // has no channel — so a null check on player.connection passes and hasChannel throws an
@@ -44,10 +52,12 @@ public final class Net {
         // a fake player; ZombieMod reproduced it headlessly.) isFakePlayer() catches NeoForge's
         // class and its subclasses; isConnected() catches a mod that hand-rolls a fake ServerPlayer
         // without it. Other mods' fake players reach this method, since it is public.
-        return player.connection != null
-                && !player.isFakePlayer()
-                && player.connection.getConnection().isConnected()
-                && player.connection.hasChannel(type);
+        // One channel carries every payload on Forge, so the type only has to be one of ours.
+        return type != null
+                && player.connection != null
+                && !(player instanceof FakePlayer)
+                && player.connection.connection.isConnected()
+                && StandardsNetwork.CHANNEL.isRemotePresent(player.connection.connection);
     }
 
     private Net() {}

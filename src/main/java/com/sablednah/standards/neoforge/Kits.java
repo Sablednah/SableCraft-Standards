@@ -109,8 +109,14 @@ public final class Kits extends net.minecraft.world.level.saveddata.SavedData {
     private static final Codec<Kits> CODEC =
             Snapshot.CODEC.xmap(Kits::new, Kits::snapshot);
 
-    public static final net.minecraft.world.level.saveddata.SavedDataType<Kits> TYPE =
-            new net.minecraft.world.level.saveddata.SavedDataType<>("standards_kits", Kits::new, CODEC, null);
+    public static final com.sablednah.standards.neoforge.compat.SavedDataType<Kits> TYPE =
+            new com.sablednah.standards.neoforge.compat.SavedDataType<>("standards_kits", Kits::new, CODEC, null);
+
+    /** 1.20.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    @Override
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
+        return TYPE.save(this, tag);
+    }
 
     private final Map<String, Kit> kits = new LinkedHashMap<>();
     /** "uuid|kit" → when it was last taken. Persisted: a cooldown a restart clears is an exploit. */
@@ -133,7 +139,7 @@ public final class Kits extends net.minecraft.world.level.saveddata.SavedData {
     }
 
     public static Kits get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+        return TYPE.get(server.overworld().getDataStorage());
     }
 
     private static String key(UUID player, String kit) {
