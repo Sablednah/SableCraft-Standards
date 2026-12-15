@@ -482,6 +482,10 @@ public final class StandardsEvents {
      * behind them, and was then silently collected. An item disappearing off the floor with
      * nobody standing there is as much of a give-away as being seen — and unlike the chest
      * animation, which stays visible on purpose, this is not an act the player chose.</p>
+     *
+     * <p>⚠ This covers DROPPED items only. An arrow that was shot is an {@code AbstractArrow}, not an
+     * {@code ItemEntity}, and fires no pickup event at all, so the very case reported above went
+     * on happening until {@code AbstractArrowVanishMixin}. Tridents are the same.</p>
      */
     static boolean onVanishedPickup(Object item, Object who) {
         if (StandardsConfig.VANISH_PICKUP.get()) {

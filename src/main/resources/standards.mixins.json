@@ -6,6 +6,9 @@
   "mixins": [
     "ServerPlayerVanishMixin",
     "LivingEntityVanishMixin",
+    "PlayerListVanishMixin",
+    "ServerGamePacketListenerVanishMixin",
+    "AbstractArrowVanishMixin",
     "FireBlockMixin",
     "fabric.CommandsMixin",
     "fabric.PlayerListJoinMixin",
