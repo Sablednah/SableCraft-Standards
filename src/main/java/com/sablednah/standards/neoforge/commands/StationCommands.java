@@ -11,7 +11,7 @@ import com.sablednah.standards.neoforge.StandardsPermissions;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
+import com.sablednah.standards.platform.PermissionNode;
 
 /**
  * Portable workstations: {@code /craft}, {@code /anvil}, {@code /grindstone},

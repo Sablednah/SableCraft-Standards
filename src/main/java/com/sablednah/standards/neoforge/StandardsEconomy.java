@@ -12,7 +12,7 @@ import com.sablednah.standards.api.economy.TransactionResult;
 import com.sablednah.standards.core.Money;
 
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import com.sablednah.standards.platform.Platform;
 
 /**
  * Standards' own ledger — the fallback economy, backed by {@link StandardsData}.
@@ -63,7 +63,7 @@ public final class StandardsEconomy implements EconomyProvider {
     }
 
     private Optional<StandardsData> data() {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = Platform.server();
         return server == null ? Optional.empty() : Optional.of(StandardsData.get(server));
     }
 

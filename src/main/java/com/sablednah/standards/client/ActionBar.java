@@ -14,9 +14,6 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.client.event.ContainerScreenEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
 
 import com.sablednah.standards.api.actions.Action;
 import com.sablednah.standards.api.actions.Actions;
@@ -85,8 +82,7 @@ public final class ActionBar {
 
     private record Entry(Action action, Button button) {}
 
-    @SubscribeEvent
-    static void onScreenInit(ScreenEvent.Init.Post event) {
+    public static void onScreenInit(FabricScreenEvent event) {
         DRAWN.clear();
         CHILDREN.clear();
         // Closed on every screen open. An expansion is a transient answer to "which home", not a
@@ -180,9 +176,9 @@ public final class ActionBar {
      */
     private static void position(AbstractContainerScreen<?> screen) {
         AbstractContainerScreen<?> container = screen;
-        int left = container.getGuiLeft();
-        int top = container.getGuiTop() + container.getYSize() + GAP * 2;
-        int perRow = Math.max(1, container.getXSize() / (SIZE + GAP));
+        int left = container.leftPos;
+        int top = container.topPos + container.imageHeight + GAP * 2;
+        int perRow = Math.max(1, container.imageWidth / (SIZE + GAP));
 
         // How many rows this will take, worked out before placing anything, so the whole block
         // can be lifted if it would run off the bottom. A second mod's row appearing half off the
@@ -211,7 +207,7 @@ public final class ActionBar {
             entry.button().setPosition(left + column * (SIZE + GAP), top + row * (SIZE + GAP));
             column++;
         }
-        layoutChildren(screen, left, top + (row + 1) * (SIZE + GAP), container.getXSize());
+        layoutChildren(screen, left, top + (row + 1) * (SIZE + GAP), container.imageWidth);
     }
 
     /**
@@ -226,8 +222,7 @@ public final class ActionBar {
      * anything but the left mouse button and overriding that is a version-fragile surface for no
      * gain — the bounds test is three lines and cannot break on a Minecraft update.</p>
      */
-    @SubscribeEvent
-    static void onClick(ScreenEvent.MouseButtonPressed.Pre event) {
+    public static void onClick(FabricScreenEvent event) {
         if (DRAWN.isEmpty()) {
             return;
         }
@@ -391,8 +386,7 @@ public final class ActionBar {
      * the contents and before the carried stack and the tooltips, which is the layer a row of
      * buttons belongs in.</p>
      */
-    @SubscribeEvent
-    static void onRender(ContainerScreenEvent.Render.Foreground event) {
+    public static void onRender(FabricScreenEvent.Render event) {
         AbstractContainerScreen<?> screen =
                 DRAWN.isEmpty() ? null : host(event.getContainerScreen());
         if (screen == null) {
@@ -404,7 +398,7 @@ public final class ActionBar {
         // rather than re-deriving every position below.
         GuiGraphics graphics = event.getGuiGraphics();
         graphics.pose().pushMatrix();
-        graphics.pose().translate(-screen.getGuiLeft(), -screen.getGuiTop());
+        graphics.pose().translate(-screen.leftPos, -screen.topPos);
         try {
             draw(screen, graphics);
         } finally {

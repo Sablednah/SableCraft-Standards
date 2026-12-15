@@ -11,11 +11,8 @@ import com.sablednah.standards.StandardsConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
-import net.neoforged.neoforge.server.permission.events.PermissionGatherEvent;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
-import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
+import com.sablednah.standards.platform.PermissionAPI;
+import com.sablednah.standards.platform.PermissionNode;
 
 /**
  * Permission nodes, LuckPerms-compatible through NeoForge's {@code PermissionAPI}.
@@ -324,7 +321,7 @@ public final class StandardsPermissions {
 
     private static PermissionNode<Boolean> node(String path, Default fallback) {
         PermissionNode<Boolean> created = new PermissionNode<>(
-                Standards.MODID, path, PermissionTypes.BOOLEAN,
+                Standards.MODID, path,
                 (player, uuid, context) -> switch (fallback) {
                     case EVERYONE -> Boolean.TRUE;
                     case NOBODY -> Boolean.FALSE;
@@ -339,9 +336,12 @@ public final class StandardsPermissions {
         return created;
     }
 
-    @SubscribeEvent
-    static void onGather(PermissionGatherEvent.Nodes event) {
-        FIXED.forEach(event::addNodes);
+    /**
+     * Declare every node. FABRIC LINE: called on SERVER_STARTING, which is when NeoForge fires
+     * {@code PermissionGatherEvent.Nodes}, so the kit nodes see the same server state they do there.
+     */
+    public static void gather(net.minecraft.server.MinecraftServer server) {
+        List<PermissionNode<Boolean>> gathered = new ArrayList<>(FIXED);
 
         // Numbered home limits. These must be enumerated up front — the API gathers nodes, it does
         // not let us ask "what standards.home.limit.* does this player have?" — so the ceiling is a
@@ -350,20 +350,18 @@ public final class StandardsPermissions {
         int ceiling = StandardsConfig.MAX_HOME_LIMIT_NODE.get();
         for (int n = 1; n <= ceiling; n++) {
             PermissionNode<Boolean> limit = new PermissionNode<>(
-                    Standards.MODID, "home.limit." + n, PermissionTypes.BOOLEAN,
+                    Standards.MODID, "home.limit." + n,
                     (player, uuid, context) -> Boolean.FALSE);
             HOME_LIMITS.put(n, limit);
-            event.addNodes(limit);
+            gathered.add(limit);
         }
         // Per-kit nodes, for the kits that exist right now. A kit made later has no node and is
         // answered from its own declared access instead — see canUseKit.
         KIT_NODES.clear();
-        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         if (server != null) {
             for (String kit : Kits.get(server).names()) {
                 PermissionNode<Boolean> node = new PermissionNode<>(
                         Standards.MODID, "kit." + kit.toLowerCase(java.util.Locale.ROOT),
-                        PermissionTypes.BOOLEAN,
                         // The kit's access IS this node's default, resolved per call rather than
                         // captured: an admin who runs /kitaccess mid-session must not need a
                         // restart for it to take effect. A permissions manager still overrides it
@@ -371,10 +369,11 @@ public final class StandardsPermissions {
                         (player, uuid, context) -> player != null
                                 && allowedBy(player, accessOf(player.level().getServer(), kit)));
                 KIT_NODES.put(kit.toLowerCase(java.util.Locale.ROOT), node);
-                event.addNodes(node);
+                gathered.add(node);
             }
         }
 
+        PermissionAPI.setRegisteredNodes(gathered);
         Standards.LOGGER.info("Registered {} permission nodes ({} home limits, {} kits)",
                 FIXED.size() + HOME_LIMITS.size() + KIT_NODES.size(),
                 HOME_LIMITS.size(), KIT_NODES.size());
@@ -391,12 +390,6 @@ public final class StandardsPermissions {
      * <p>Fired before {@code ServerStartingEvent}, so nothing here may touch the world: the
      * handler resolves its store lazily on the first question instead.</p>
      */
-    @SubscribeEvent
-    static void onGatherHandler(PermissionGatherEvent.Handler event) {
-        event.addPermissionHandler(
-                com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler.IDENTIFIER,
-                com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler::new);
-    }
 
     /**
      * Every node this build declares, with the default it was declared with.

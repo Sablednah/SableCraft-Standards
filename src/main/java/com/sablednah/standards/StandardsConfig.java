@@ -126,6 +126,8 @@ public final class StandardsConfig {
     public static final ModConfigSpec.BooleanValue AFK_ANNOUNCE;
     public static final ModConfigSpec.IntValue MAIL_LIMIT;
     // --- built-in permissions ---
+    /** FABRIC LINE ONLY: whether the built-in permission handler answers (see the spec). */
+    public static final ModConfigSpec.BooleanValue PERMISSION_HANDLER_ENABLED;
     public static final ModConfigSpec.ConfigValue<String> DEFAULT_PERMISSION_GROUP;
     public static final ModConfigSpec.BooleanValue PUBLISH_PERMISSION_ROLES;
     public static final ModConfigSpec.ConfigValue<String> STARTING_GROUP;
@@ -702,13 +704,22 @@ public final class StandardsConfig {
         BUILDER.comment("The built-in permission handler: groups and grants for a server with no",
                         "permissions mod.",
                         "",
-                        "IT IS OFF UNLESS YOU CHOOSE IT, and not here. NeoForge owns that switch:",
-                        "set permissionHandler = \"standards:permissions\" in neoforge-server.toml.",
-                        "Leave it alone and LuckPerms — or whatever else you run — is untouched,",
-                        "and /rank is not registered at all.",
+                        "IT IS OFF UNLESS YOU CHOOSE IT: set enabled = true below. (On NeoForge",
+                        "this choice lives in neoforge-server.toml; Fabric has no such setting,",
+                        "so on Fabric it is here.) Leave it off and LuckPerms, or whatever else",
+                        "you run, is untouched, and /rank is not registered at all.",
                         "",
                         "Nothing below has any effect until then.")
                 .push("permissions");
+        // FABRIC LINE ONLY. The NeoForge lines have no such key, deliberately (decision 13): there
+        // the owner picks the handler in neoforge-server.toml and a second switch here would be an
+        // arbitration layer. Fabric's permission API has no selector at all, so without this the
+        // choice would be ours, made silently, which is the thing decision 13 refuses.
+        PERMISSION_HANDLER_ENABLED = BUILDER
+                .comment("Answer permission checks from Standards' own groups and grants.",
+                        "Off by default, as on NeoForge. Do not turn it on alongside LuckPerms:",
+                        "two managers both answering is worse than either alone.")
+                .define("enabled", false);
         DEFAULT_PERMISSION_GROUP = BUILDER
                 .comment("The group everybody is in without being put there, checked last of all.",
                         "This is how you grant something to every player at once. It does not have",

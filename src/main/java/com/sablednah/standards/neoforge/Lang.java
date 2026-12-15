@@ -11,7 +11,7 @@ import java.util.Set;
 
 import com.sablednah.standards.Standards;
 
-import net.neoforged.fml.loading.FMLPaths;
+import com.sablednah.standards.platform.Platform;
 
 /**
  * Every string Standards ever shows a player, keyed and owner-editable.
@@ -856,7 +856,7 @@ public final class Lang {
     // --- file lifecycle ---
 
     private static Path file() {
-        return FMLPaths.CONFIGDIR.get().resolve("standards").resolve("messages.yml");
+        return Platform.configDir().resolve("standards").resolve("messages.yml");
     }
 
     /**

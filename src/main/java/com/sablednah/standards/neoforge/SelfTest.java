@@ -25,9 +25,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
+import com.sablednah.standards.platform.PermissionAPI;
+import com.sablednah.standards.platform.Platform;
 
 /**
  * A headless smoke test, dormant unless {@code -Dstandards.selftest=true}.
@@ -57,10 +56,17 @@ public final class SelfTest {
     private final List<String> failures = new ArrayList<>();
     private int checks;
 
-    @SubscribeEvent
-    static void onServerStarted(ServerStartedEvent event) {
-        if (!Boolean.getBoolean(FLAG)) return;
-        new SelfTest().run(event.getServer());
+    /**
+     * FABRIC LINE: on SERVER_STARTED, registered after StandardsEvents' own listener so the
+     * permission nodes are gathered before the first check asks about one (Fabric runs a phase's
+     * listeners in registration order, which is what Standards.onInitialize relies on).
+     */
+    public static void register() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(
+                server -> {
+                    if (!Boolean.getBoolean(FLAG)) return;
+                    new SelfTest().run(server);
+                });
     }
 
     private MinecraftServer lastServer;
@@ -72,6 +78,7 @@ public final class SelfTest {
         checkToggleLogic();
         checkStateSentence();
         checkVanishGate();
+        checkVanishTold();
         checkFireGate();
         checkTopCeiling();
         checkChatLine();
@@ -95,6 +102,7 @@ public final class SelfTest {
         checkReputation(server);
         checkCapabilityPayload();
         checkFakePlayerNet(server);
+        checkVanishedTargeting(server);
         checkHomeRename(server);
         checkActionSeam();
         checkBuildStamp();
@@ -264,6 +272,33 @@ public final class SelfTest {
         check("three states use a comma then and",
                 StandardsEvents.joinStates(List.of("vanished", "in god mode", "flying"))
                         .equals("vanished, in god mode and flying"));
+    }
+
+    /**
+     * The body follows the tab list. A viewer whose tab list we have emptied of vanished players
+     * must not be sent their bodies either — the client drops a player spawn that arrives before
+     * the tab entry, and the tracker never resends it — so the see-through check answers from
+     * {@code Vanish.TOLD} before it asks the live permission.
+     *
+     * <p>The viewer is offline on purpose: the live fallback says "not hidden" for anybody it
+     * cannot find, so only an answer read from what was told can make the first check pass. The
+     * packets themselves need a client and are not reachable here — see {@code Vanish.TOLD}.</p>
+     */
+    private void checkVanishTold() {
+        UUID subject = UUID.nameUUIDFromBytes("selftest-told-subject".getBytes());
+        UUID viewer = UUID.nameUUIDFromBytes("selftest-told-viewer".getBytes());
+        try {
+            VanishGate.hold(subject, "selftest", true);
+            Vanish.recordTold(viewer, false);
+            check("a viewer whose tab list was emptied of the vanished is not shown their bodies",
+                    VanishGate.hidden(subject, viewer));
+            Vanish.recordTold(viewer, true);
+            check("...and one whose tab list lists them is",
+                    !VanishGate.hidden(subject, viewer));
+        } finally {
+            VanishGate.hold(subject, "selftest", false);
+            Vanish.recordTold(viewer, null);
+        }
     }
 
     /**
@@ -1389,16 +1424,90 @@ public final class SelfTest {
     }
 
     /**
+     * FABRIC LINE: {@code vanish.targeted = false} against real mobs, both ways a mob picks a
+     * target. A zombie chooses through {@code Mob.setTarget} ({@code MobTargetMixin}); a piglin
+     * through its brain's {@code StartAttacking} behaviour ({@code StartAttackingMixin}), which the
+     * first port missed. Both are driven with real entities and vanilla's own behaviour, and both
+     * directions are asserted: a refusal that refused everyone would pass the vanished half.
+     *
+     * <p>Peaceful difficulty makes every mob refuse every player, which would make the control
+     * fail for the wrong reason, so it is lifted to easy for the duration and put back.</p>
+     */
+    private void checkVanishedTargeting(MinecraftServer server) {
+        var level = server.overworld();
+        var fake = net.fabricmc.fabric.api.entity.FakePlayer.get(level);
+        boolean hunts = com.sablednah.standards.StandardsConfig.VANISH_TARGETED.get();
+        var difficulty = level.getDifficulty();
+        boolean wasVanished = VanishGate.isVanished(fake.getUUID());
+        try {
+            if (difficulty == net.minecraft.world.Difficulty.PEACEFUL) {
+                server.setDifficulty(net.minecraft.world.Difficulty.EASY, true);
+            }
+            VanishGate.hold(fake.getUUID(), "standards:selftest", false);
+            check("a zombie targets a visible player (control)", zombieTargets(level, fake));
+            check("a piglin's brain targets a visible player (control)", piglinTargets(level, fake));
+
+            VanishGate.hold(fake.getUUID(), "standards:selftest", true);
+            check(hunts ? "a zombie still targets a vanished player (vanish.targeted = true)"
+                            : "a zombie does not target a vanished player",
+                    zombieTargets(level, fake) == hunts);
+            check(hunts ? "...nor does a piglin's brain refuse one"
+                            : "...nor does a piglin's brain (StartAttacking)",
+                    piglinTargets(level, fake) == hunts);
+        } catch (RuntimeException | LinkageError e) {
+            check("vanished targeting runs (threw " + e + ")", false);
+        } finally {
+            VanishGate.hold(fake.getUUID(), "standards:selftest", wasVanished);
+            if (level.getDifficulty() != difficulty) {
+                server.setDifficulty(difficulty, true);
+            }
+        }
+    }
+
+    // The version-specific spellings (spawn reason, TargetFinder, the monster.zombie package), kept
+    // together so the 1.21.1 and 1.21.11 copies differ here and nowhere else.
+    private static final java.util.function.Function<net.minecraft.server.level.ServerLevel,
+            net.minecraft.world.entity.monster.zombie.Zombie> ZOMBIE_CREATE =
+            level -> net.minecraft.world.entity.EntityType.ZOMBIE.create(level,
+                    net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+    private static final java.util.function.Function<net.minecraft.server.level.ServerLevel,
+            net.minecraft.world.entity.monster.piglin.Piglin> PIGLIN_CREATE =
+            level -> net.minecraft.world.entity.EntityType.PIGLIN.create(level,
+                    net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+    private static final java.util.function.Function<net.minecraft.world.entity.LivingEntity,
+            net.minecraft.world.entity.ai.behavior.BehaviorControl<
+                    net.minecraft.world.entity.monster.piglin.Piglin>> PIGLIN_START_ATTACKING =
+            who -> net.minecraft.world.entity.ai.behavior.StartAttacking.create(
+                    (level, piglin) -> java.util.Optional.of(who));
+
+    private static boolean zombieTargets(net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.entity.LivingEntity who) {
+        var zombie = ZOMBIE_CREATE.apply(level);
+        zombie.setTarget(who);
+        return zombie.getTarget() == who;
+    }
+
+    private static boolean piglinTargets(net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.entity.LivingEntity who) {
+        var piglin = PIGLIN_CREATE.apply(level);
+        PIGLIN_START_ATTACKING.apply(who).tryStart(level, piglin, level.getGameTime());
+        return piglin.getBrain()
+                .getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET)
+                .orElse(null) == who;
+    }
+
+    /**
      * {@link Net}'s guard, handed the one player it had never met: a NeoForge fake player.
      *
      * <p>A {@code FakePlayer} has a connection object whose netty channel is null, so the old
      * {@code connection != null} guard passed and {@code hasChannel} threw an NPE out of whatever
      * event asked. Found by Chronicler's self-test, not ours — ours never had a fake player to
      * offer, which is exactly the "first real input" gap. So this uses NeoForge's own factory
-     * rather than a stand-in: a hand-built fake would test our idea of one.</p>
+     * rather than a stand-in: a hand-built fake would test our idea of one. (FABRIC LINE: Fabric
+     * API's {@code FakePlayer.get}, for the same reason.)</p>
      */
     private void checkFakePlayerNet(MinecraftServer server) {
-        var fake = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(server.overworld());
+        var fake = net.fabricmc.fabric.api.entity.FakePlayer.get(server.overworld());
         try {
             check("Net.listening says no to a fake player",
                     !Net.listening(fake, CapabilitiesPayload.TYPE));
@@ -1863,7 +1972,7 @@ public final class SelfTest {
         // Both clocks given means BOTH must pass — the stricter half must not be decorative.
         var rule = both.orElseThrow();
         StandardsData data = StandardsData.get(
-                net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
+                Platform.server());
         UUID who = UUID.nameUUIDFromBytes("selftest-promotion".getBytes());
         // Both clocks are PERSISTED, so a previous run's minutes are still here. Without this the
         // second run of the self-test starts already qualified and the "not yet" assertions fail —
@@ -1908,7 +2017,7 @@ public final class SelfTest {
     private void checkPromotionMoves(StandardsData data, UUID who, long now,
             List<com.sablednah.standards.neoforge.permissions.Promotions.Rule> rules) {
         var store = com.sablednah.standards.neoforge.permissions.PermissionStore.get(
-                net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer());
+                Platform.server());
         String from = "selftest-guest";
         String to = "selftest-regular";
         var rule = rules.get(0);

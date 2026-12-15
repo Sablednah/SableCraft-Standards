@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["Sablednah"],
+  "contact": {
+    "homepage": "https://github.com/Sablednah/SableCraft-Standards",
+    "sources": "https://github.com/Sablednah/SableCraft-Standards",
+    "issues": "https://github.com/Sablednah/SableCraft-Standards/issues"
+  },
+  "license": "${mod_license}",
+  "icon": "standards.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.sablednah.standards.Standards"],
+    "client": ["com.sablednah.standards.client.StandardsClient"]
+  },
+  "mixins": ["standards.mixins.json"],
+  "accessWidener": "standards.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.16",
+    "fabric-api": "*",
+    "forgeconfigapiport": "${forge_config_api_port_range}",
+    "minecraft": "${fabric_minecraft_version_range}",
+    "java": ">=21"
+  }
+}

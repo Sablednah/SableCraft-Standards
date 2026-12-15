@@ -7,7 +7,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.FireBlock;
-import net.minecraft.core.Direction;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -55,7 +54,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * 26.3, with six {@code checkBurnOut} call sites on every line. ⚠ Note {@code checkBurnOut}'s
  * trailing {@code Direction face} is a <b>NeoForge patch</b> — vanilla's own jar has five
  * parameters — so this must always be checked against the patched sources. Comparing the vanilla
- * jar would report a signature that never runs.</p>
+ * jar would report a signature that never runs. (FABRIC LINE: the reverse. Fabric runs vanilla's
+ * own method, so here it is the vanilla jar that must be checked, and the five-parameter form is
+ * the one injected.)</p>
  *
  * <p>Touches {@link FireGate} and nothing else, for the reason that class explains. Both injectors
  * are covered by {@code defaultRequire: 1}, so either failing to apply fails the launch loudly
@@ -64,9 +65,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(FireBlock.class)
 public abstract class FireBlockMixin {
 
+    // FABRIC LINE: vanilla's five parameters. The {@code Direction face} the NeoForge lines take
+    // is NeoForge's own patch (see above), and Fabric runs the unpatched method.
     @Inject(method = "checkBurnOut", at = @At("HEAD"), cancellable = true)
     private void standards$noBurnIntoClaims(Level level, BlockPos pos, int chance,
-            RandomSource random, int age, Direction face, CallbackInfo ci) {
+            RandomSource random, int age, CallbackInfo ci) {
         if (FireGate.blocked(level, pos.getX(), pos.getY(), pos.getZ())) {
             ci.cancel();
         }

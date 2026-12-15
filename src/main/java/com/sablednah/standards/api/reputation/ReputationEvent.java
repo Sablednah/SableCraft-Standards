@@ -2,7 +2,10 @@ package com.sablednah.standards.api.reputation;
 
 import java.util.UUID;
 
-import net.neoforged.bus.api.Event;
+import java.util.function.Consumer;
+
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 
 /**
  * Fired after a standing has changed and the change has landed.
@@ -17,7 +20,25 @@ import net.neoforged.bus.api.Event;
  * own copy of the old one to know whether anything it cares about happened, and every listener
  * keeping that copy is a bug waiting per listener.</p>
  */
-public class ReputationEvent extends Event {
+public class ReputationEvent {
+    /**
+     * FABRIC LINE: listen here. On NeoForge this class is posted on {@code NeoForge.EVENT_BUS};
+     * Fabric has no bus, so it carries its own event, and every listener sees the same instance
+     * in registration order, exactly as on the bus.
+     */
+    public static final Event<Consumer<ReputationEvent>> EVENT = EventFactory.createArrayBacked(
+            Consumer.class, listeners -> event -> {
+                for (Consumer<ReputationEvent> listener : listeners) {
+                    listener.accept(event);
+                }
+            });
+
+    /** Hand this to every listener, then return it so the caller can read what they changed. */
+    public ReputationEvent post() {
+        EVENT.invoker().accept(this);
+        return this;
+    }
+
 
     private final UUID player;
     private final String standing;

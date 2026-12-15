@@ -1,5 +1,7 @@
 pluginManagement {
     repositories {
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
         gradlePluginPortal()
     }
 }
@@ -14,5 +16,7 @@ rootProject.name = 'SableCraft-Standards'
 // its build is driven from here. It hard-depends on Standards and will be edited alongside it for
 // a long while, and two separate Gradle invocations to test one change is friction with nothing
 // to show for it.
-include('factions')
-project(':factions').projectDir = file('../Factions-ReForged')
+//
+// NOT on this line: Factions has no Fabric branch. Put it back when it is ported.
+// include('factions')
+// project(':factions').projectDir = file('../Factions-ReForged')

@@ -186,10 +186,10 @@ public final class Promotions {
             Standards.LOGGER.warn("Promotions are configured ({} rule(s)) but NOT AVAILABLE:"
                     + " they move players between Standards' own permission groups, and"
                     + " permissions here are being answered by {}."
-                    + " Set permissionHandler = \"standards:permissions\" in neoforge-server.toml"
+                    + " Set permissions.enabled = true in config/standards-common.toml"
                     + " to use them. LuckPerms has 'tracks' for the same job.",
                     rules.size(),
-                    net.neoforged.neoforge.server.permission.PermissionAPI
+                    com.sablednah.standards.platform.PermissionAPI
                             .getActivePermissionHandler());
             return;
         }

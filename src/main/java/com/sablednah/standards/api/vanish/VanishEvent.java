@@ -1,7 +1,10 @@
 package com.sablednah.standards.api.vanish;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.Event;
+import java.util.function.Consumer;
+
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
 
 /**
  * A player has vanished or reappeared.
@@ -22,7 +25,25 @@ import net.neoforged.bus.api.Event;
  * is restored during login, before mods have had a chance to attach anything to them, so there is
  * nothing to notify — <b>ask</b> in that case, do not wait to be told.</p>
  */
-public class VanishEvent extends Event {
+public class VanishEvent {
+    /**
+     * FABRIC LINE: listen here. On NeoForge this class is posted on {@code NeoForge.EVENT_BUS};
+     * Fabric has no bus, so it carries its own event, and every listener sees the same instance
+     * in registration order, exactly as on the bus.
+     */
+    public static final Event<Consumer<VanishEvent>> EVENT = EventFactory.createArrayBacked(
+            Consumer.class, listeners -> event -> {
+                for (Consumer<VanishEvent> listener : listeners) {
+                    listener.accept(event);
+                }
+            });
+
+    /** Hand this to every listener, then return it so the caller can read what they changed. */
+    public VanishEvent post() {
+        EVENT.invoker().accept(this);
+        return this;
+    }
+
 
     private final ServerPlayer player;
     private final boolean vanished;

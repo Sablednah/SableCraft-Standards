@@ -27,8 +27,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
+import com.sablednah.standards.platform.PermissionAPI;
+import com.sablednah.standards.platform.PermissionNode;
 
 /**
  * {@code /perm} — the built-in permission handler's editor.

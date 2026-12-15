@@ -6,7 +6,7 @@ import java.util.List;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 
 import com.sablednah.standards.Standards;
 
@@ -34,25 +34,28 @@ import com.sablednah.standards.Standards;
  */
 public final class StandardsKeys {
 
-    private static final KeyMapping.Category CATEGORY = new KeyMapping.Category(
+    // FABRIC LINE: registered with vanilla, which is how a category gets a place in the controls
+    // list. NeoForge's RegisterKeyMappingsEvent takes care of that there; Fabric API does not.
+    // Once only: vanilla throws on a second registration of the same id.
+    private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
             Identifier.fromNamespaceAndPath(Standards.MODID, "main"));
 
     private static final List<Bound> BOUND = new ArrayList<>();
 
     private record Bound(KeyMapping key, String actionId) {}
 
-    static void register(RegisterKeyMappingsEvent event) {
-        add(event, "key.standards.fly", "fly");
-        add(event, "key.standards.god", "god");
-        add(event, "key.standards.vanish", "vanish");
-        add(event, "key.standards.home", "home");
-        add(event, "key.standards.back", "back");
+    static void register() {
+        add("key.standards.fly", "fly");
+        add("key.standards.god", "god");
+        add("key.standards.vanish", "vanish");
+        add("key.standards.home", "home");
+        add("key.standards.back", "back");
     }
 
-    private static void add(RegisterKeyMappingsEvent event, String name, String actionId) {
+    private static void add(String name, String actionId) {
         // UNKNOWN = unbound. See the class note: a mod claiming keys on install starts conflicts.
         KeyMapping key = new KeyMapping(name, InputConstants.UNKNOWN.getValue(), CATEGORY);
-        event.register(key);
+        KeyBindingHelper.registerKeyBinding(key);
         BOUND.add(new Bound(key, actionId));
     }
 

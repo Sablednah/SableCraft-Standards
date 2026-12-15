@@ -20,12 +20,13 @@ import com.sablednah.standards.core.PermissionRules;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
-import net.neoforged.neoforge.server.permission.PermissionAPI;
-import net.neoforged.neoforge.server.permission.handler.IPermissionHandler;
-import net.neoforged.neoforge.server.permission.nodes.PermissionDynamicContext;
-import net.neoforged.neoforge.server.permission.nodes.PermissionNode;
-import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
+import java.util.concurrent.CompletableFuture;
+
+import com.sablednah.standards.platform.Platform;
+
+import me.lucko.fabric.api.permissions.v0.OfflinePermissionCheckEvent;
+import me.lucko.fabric.api.permissions.v0.PermissionCheckEvent;
+import net.fabricmc.fabric.api.util.TriState;
 
 /**
  * Standards' own permission handler — groups and grants for a server with no permissions mod.
@@ -77,54 +78,36 @@ import net.neoforged.neoforge.server.permission.nodes.PermissionTypes;
  * boolean, and inventing an answer for another mod's typed node would be worse than declining
  * to have an opinion.</p>
  */
-public final class StandardsPermissionHandler implements IPermissionHandler {
+public final class StandardsPermissionHandler {
 
     public static final Identifier IDENTIFIER =
             Identifier.fromNamespaceAndPath(Standards.MODID, "permissions");
 
-    /** What {@link PermissionRules} calls the player's own tier, and what {@code /rank} prints. */
+    /** The scope name a player's own nodes are reported under. */
     public static final String SELF_SCOPE = "you";
 
-    private final Set<PermissionNode<?>> nodes;
-    private final Set<PermissionNode<?>> immutableNodes;
-
-    public StandardsPermissionHandler(Collection<PermissionNode<?>> permissions) {
-        this.nodes = new HashSet<>(permissions);
-        this.immutableNodes = Collections.unmodifiableSet(this.nodes);
-    }
-
-    @Override
-    public Identifier getIdentifier() {
-        return IDENTIFIER;
-    }
-
-    @Override
-    public Set<PermissionNode<?>> getRegisteredNodes() {
-        return immutableNodes;
-    }
-
-    @Override
-    public <T> T getPermission(ServerPlayer player, PermissionNode<T> node,
-            PermissionDynamicContext<?>... context) {
-        return resolve(player, player.getUUID(), node, context);
-    }
-
-    @Override
-    public <T> T getOfflinePermission(UUID player, PermissionNode<T> node,
-            PermissionDynamicContext<?>... context) {
-        return resolve(null, player, node, context);
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T> T resolve(ServerPlayer player, UUID uuid, PermissionNode<T> node,
-            PermissionDynamicContext<?>... context) {
-        if (node.getType() == PermissionTypes.BOOLEAN) {
-            Optional<PermissionRules.Answer> answer = explain(uuid, node.getNodeName());
-            if (answer.isPresent()) {
-                return (T) (Object) answer.get().allowed();
+    /**
+     * Answer permission checks from our store. FABRIC LINE ONLY: lucko's API is an event every
+     * manager listens to, rather than NeoForge's one chosen handler, so "being the handler" here
+     * means answering when {@link #isActive()} and saying {@link TriState#DEFAULT} otherwise.
+     *
+     * <p>Only an explicit rule in the store answers. Nothing said still falls through to the
+     * node's default, exactly as on NeoForge, which is what keeps the everyone-by-default nodes
+     * working on a store nobody has edited yet.</p>
+     */
+    public static void install() {
+        PermissionCheckEvent.EVENT.register((source, node) -> {
+            if (!isActive() || !(source instanceof net.minecraft.commands.CommandSourceStack stack)
+                    || !(stack.getEntity() instanceof ServerPlayer player)) {
+                return TriState.DEFAULT;
             }
-        }
-        return node.getDefaultResolver().resolve(player, uuid, context);
+            return explain(player.getUUID(), node)
+                    .map(answer -> TriState.of(answer.allowed())).orElse(TriState.DEFAULT);
+        });
+        OfflinePermissionCheckEvent.EVENT.register((uuid, node) -> CompletableFuture.completedFuture(
+                !isActive() ? TriState.DEFAULT
+                        : explain(uuid, node).map(answer -> TriState.of(answer.allowed()))
+                                .orElse(TriState.DEFAULT)));
     }
 
     /**
@@ -140,7 +123,7 @@ public final class StandardsPermissionHandler implements IPermissionHandler {
      *         node's own default
      */
     public static Optional<PermissionRules.Answer> explain(UUID player, String node) {
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = Platform.server();
         if (server == null) {
             return Optional.empty();
         }
@@ -233,6 +216,11 @@ public final class StandardsPermissionHandler implements IPermissionHandler {
      * not work is absent, not present and arguing.</p>
      */
     public static boolean isActive() {
-        return IDENTIFIER.equals(PermissionAPI.getActivePermissionHandler());
+        // FABRIC LINE: NeoForge compares against the handler the owner named in
+        // neoforge-server.toml. Fabric has no such setting, so the owner names it in ours
+        // (permissions.enabled), off by default exactly as on NeoForge. Asked per call, like the
+        // NeoForge check: /rank's requires() runs per source, and the config must be loaded by then.
+        return com.sablednah.standards.StandardsConfig.SPEC.isLoaded()
+                && com.sablednah.standards.StandardsConfig.PERMISSION_HANDLER_ENABLED.get();
     }
 }

@@ -1,6 +1,6 @@
 package com.sablednah.standards.network;
 
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
 /**
  * The optional client channel.
@@ -26,34 +26,15 @@ public final class StandardsNetwork {
     /** Bump when a payload's wire format changes incompatibly. */
     public static final String VERSION = "1";
 
-    public static void register(RegisterPayloadHandlersEvent event) {
-        // optional(), which is the whole reason a vanilla client can still join. It makes the
-        // HANDSHAKE tolerant of a client that has never heard of us — it does NOT make sends
-        // droppable, which is what Net.sendIfAble is for. Both halves or neither.
-        //
-        // ⚠ CHAINED, and it has to be. optional() returns a CLONE of the registrar rather than
-        // mutating it, so the obvious three-line version registers a REQUIRED channel:
-        //
-        //     var r = event.registrar(VERSION);
-        //     r.optional();              // clone made, and thrown away
-        //     r.playToClient(...);       // registered on the ORIGINAL — not optional
-        //
-        // That compiles, reads correctly, and kicks every vanilla player at login with "Invalid
-        // player data". Same failure as forgetting sendIfAble, arriving through a different door.
-        // Never split this expression.
-        event.registrar(VERSION).optional()
-                // Clientbound only, and there is no serverbound payload by design: a button runs
-                // the command a player would have typed, so every action already has a path to the
-                // server that permissions, cooldowns and config switches all understand. Adding a
-                // serverbound payload would mean a second path that has to be taught the same
-                // rules and would drift from them.
-                .playToClient(CapabilitiesPayload.TYPE, CapabilitiesPayload.CODEC,
-                        // Safe to name from here: ClientCapabilities holds sets and nothing else,
-                        // and touches no rendering class. The one that DOES — ClientActions, which
-                        // reaches for Minecraft.getInstance() — is never referenced from common
-                        // code, only from the client entrypoint.
-                        (payload, context) ->
-                                com.sablednah.standards.client.ClientCapabilities.accept(payload));
+    /**
+     * FABRIC LINE: the payload TYPE, registered on both sides from the common entrypoint. The
+     * receiver is the client entrypoint's ({@code StandardsClient}), so no client class is named
+     * from code a dedicated server runs. There is no {@code optional()} here because Fabric has no
+     * negotiated-required channels: a vanilla client simply never declares this one, and
+     * {@code Net.sendIfAble} asks before every send exactly as on NeoForge.
+     */
+    public static void register() {
+        PayloadTypeRegistry.playS2C().register(CapabilitiesPayload.TYPE, CapabilitiesPayload.CODEC);
     }
 
     private StandardsNetwork() {}

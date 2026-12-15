@@ -1,0 +1,11 @@
+accessWidener v2 named
+# FABRIC LINE. The first entry is the Fabric form of the NeoForge lines' single access transformer
+# (META-INF/accesstransformer.cfg): a panel slides the inventory across the way the recipe book
+# does, which means writing leftPos.
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen leftPos I
+# These three are NOT new reach. NeoForge patches public getters onto the screen for them
+# (getGuiTop, getXSize, getYSize; and getGuiLeft for the one above); vanilla has only the protected
+# fields, so on Fabric the widener is where the same read comes from.
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen topPos I
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen imageWidth I
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen imageHeight I
