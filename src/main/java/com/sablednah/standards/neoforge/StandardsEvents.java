@@ -78,6 +78,9 @@ public final class StandardsEvents {
         // live every frame so a toggle lights up without the button list changing at all.
         if (++capabilityTicks % 10 == 0) {
             Capabilities.tick(event.getServer());
+            // Same cadence and the same reason: a permission can move from anywhere, and only a
+            // poll hears all of them. See Vanish.TOLD.
+            Vanish.tick(event.getServer());
         }
     }
 
