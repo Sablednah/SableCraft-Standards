@@ -3,21 +3,27 @@
 *Do you have Standards?*
 
 **Server essentials, done properly.** The commands every Minecraft server ends up needing — flight,
-god mode, homes, warps, teleports, and a built-in economy — for **NeoForge**, working on
-**unmodified vanilla clients**.
+god mode, homes, warps, teleports, and a built-in economy — for **NeoForge**, **Forge** and
+**Fabric**, working on **unmodified vanilla clients**.
 
-| | |
-|---|---|
-| **Minecraft** | 26.1.x *(this branch)* — also **1.21.11** on `main` and **26.2.x** on `mc26.2` |
-| **Loader** | NeoForge 26.1+ *(21.11+ on `main`, 26.2+ on `mc26.2`)* |
-| **Java** | **25** — 21 on the 1.21.11 line. Minecraft's requirement, not ours |
-| **Licence** | MIT |
+| Minecraft | Loader | Java | Branch |
+|---|---|---|---|
+| 26.3 | NeoForge 26.3 (beta) | 25 | `mc26.3` |
+| 26.2.x | NeoForge 26.2+ | 25 | `mc26.2` |
+| 26.1.x | NeoForge 26.1+ | 25 | `mc26.1` |
+| 1.21.11 | NeoForge 21.11+ | 21 | `main` |
+| 1.21.11 | Fabric, with Fabric API and Forge Config API Port | 21 | `mc1.21.11-fabric` |
+| 1.21.1 | NeoForge 21.1+ | 21 | `mc1.21.1` |
+| 1.21.1 | Fabric, with Fabric API and Forge Config API Port | 21 | `mc1.21.1-fabric` |
+| 1.20.1 | Forge 47.1+ | 17 | `mc1.20.1` |
 
-Releases carry all three jars, each naming its Minecraft version:
-`standards-1.4.0+mc26.1.2.jar`. Branch per version — see [`CROSS-VERSION.md`](CROSS-VERSION.md) for
-why, and for what actually moved between the lines.
+MIT licence. The Java column is Minecraft's requirement, not ours.
 
-> **Status: shipping.** 1.4.0, released on all three lines, under a self-test of **over 500 checks**
+Releases carry every line's jar, each naming its Minecraft version and, on Fabric, its loader:
+`standards-1.13.3+mc26.1.2.jar`, `standards-1.13.3+mc1.21.1-fabric.jar`. Branch per line — see
+[`CROSS-VERSION.md`](CROSS-VERSION.md) for why, and for what actually moved between them.
+
+> **Status: shipping.** 1.13.3, released on all eight lines, under a self-test of **over 600 checks**
 > that runs on every server start, plus a hand walkthrough with two clients. The command set is broad and the five APIs are built and driven
 > by two sibling mods; a handful of commands are still open in [`COMMANDS.md`](COMMANDS.md), which
 > is the live decision list rather than a roadmap for something unbuilt.
@@ -138,6 +144,10 @@ Standards now ships a handler for exactly that server. One line in `neoforge-ser
 ```toml
 permissionHandler = "standards:permissions"
 ```
+
+(`forge-server.toml` on 1.20.1 Forge. Fabric has no such setting, so there it is
+`permissions.enabled = true` in `config/standards-common.toml`, and checks go through Fabric's
+permissions API, which LuckPerms answers on Fabric.)
 
 and `/rank` appears: groups with inheritance, per-player grants, `standards.home.*` wildcards, an
 explicit deny that beats everything, and a default group everybody is in. It is **dormant unless

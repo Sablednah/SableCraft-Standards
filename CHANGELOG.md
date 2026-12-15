@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.13.3 — 2026-12-15
+
+### Added
+
+- **Four more Minecraft versions.** Standards now runs on **1.21.1 NeoForge**, **1.20.1 Forge**,
+  and on **Fabric** for **1.21.11** and **1.21.1** — the same commands, the same permission nodes,
+  the same config. Take the jar that names your version and loader:
+  `standards-1.13.3+mc1.21.1-fabric.jar` is the Fabric 1.21.1 one, `…+mc1.21.1.jar` the NeoForge.
+  - **Fabric needs Fabric API and Forge Config API Port** installed beside it. Standards' config is
+    the same file on every loader, and the port is what reads it.
+  - **The built-in permission handler** is chosen in `forge-server.toml` on Forge (as in
+    `neoforge-server.toml` on NeoForge). Fabric has no such setting, so there it is
+    `permissions.enabled = true` in `config/standards-common.toml`. Standards asks each loader's
+    own permission system, so a permissions mod that plugs into it — LuckPerms does on all three —
+    answers for our nodes.
+
+### Fixed
+
+- **The Tab list gave vanished players away.** Somebody who logged in after you vanished still saw
+  you in their Tab list, and losing — or gaining — the right to see vanished players never updated
+  it: a moderator who was demoted kept seeing your name, and one who was promoted never got it back.
+  The Tab list now follows the same rule as your body does, from the moment a player joins and
+  within half a second of any permission change, whichever permissions mod made it.
+
 ## 1.13.2 — 2026-11-06
 
 ### Fixed
