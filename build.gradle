@@ -48,7 +48,13 @@ dependencies {
     // Permissions: lucko's fabric-permissions-api (MIT), the de-facto Fabric permission seam that
     // LuckPerms answers on Fabric. Shipped INSIDE our jar, as Fabric mods do, so a server needs
     // nothing more. CityWorld's Fabric lines carry the same.
-    include(modImplementation("me.lucko:fabric-permissions-api:${fabric_permissions_api_version}"))
+    // 1.20.1: exclude its Fabric API. 0.3.1 carries fabric-api-bom 0.97.0+1.20.4, which Gradle
+    // takes over our 0.92.13 - so the dev run refused to start ("requires Minecraft 1.20.3-")
+    // and, worse, the code COMPILED against 1.20.4's API, where something absent from 0.92
+    // would only fail on a real 1.20.1 server. 0.3.1 itself is fine on 1.20.1.
+    include(modImplementation("me.lucko:fabric-permissions-api:${fabric_permissions_api_version}") {
+        exclude group: 'net.fabricmc.fabric-api'
+    })
 
     // Config: NeoForge's ModConfigSpec on Fabric, so StandardsConfig and config/standards-common.toml
     // are the same file on every loader. A REQUIRED dependency on Fabric (declared in
