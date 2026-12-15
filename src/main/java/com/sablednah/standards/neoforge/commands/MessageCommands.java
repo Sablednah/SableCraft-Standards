@@ -50,7 +50,7 @@ import net.minecraft.server.level.ServerPlayer;
  * when it merges a node of the same name. So {@link #overrideVanillaMsg} re-registers vanilla's
  * exact tree — same literal, same argument names, same argument types — with our {@code executes}.
  * Ours wins, and {@code /tell} and {@code /w} inherit it for free because they point at that same
- * node. No reflection, no second mixin, no fighting the dispatcher.</p>
+ * node. No reflection, no mixin, no fighting the dispatcher.</p>
  *
  * <p>Three rules that are easy to get wrong and unpleasant when you do:</p>
  *
