@@ -26,6 +26,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.resources.ResourceLocation;
 
@@ -42,10 +43,10 @@ public final class StandardsEvents {
 
     /** Damage refusals run in this phase, ahead of everyone: NeoForge's {@code EventPriority.HIGHEST}. */
     private static final ResourceLocation REFUSE_PHASE =
-            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "refuse");
+            new ResourceLocation(Standards.MODID, "refuse");
     /** And the hit landing in this one, after everyone has had their say: {@code LOWEST}. */
     private static final ResourceLocation LANDED_PHASE =
-            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "landed");
+            new ResourceLocation(Standards.MODID, "landed");
 
     /**
      * FABRIC LINE: what {@code NeoForge.EVENT_BUS.register(StandardsEvents.class)} does with the
@@ -67,8 +68,15 @@ public final class StandardsEvents {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> Platform.server(null));
         ServerTickEvents.END_SERVER_TICK.register(StandardsEvents::onServerTick);
 
-        ServerPlayerEvents.JOIN.register(StandardsEvents::onLogin);
-        ServerPlayerEvents.LEAVE.register(StandardsEvents::onLogout);
+        // 1.20.1: Fabric API 0.92 has no ServerPlayerEvents.JOIN/LEAVE. Its
+        // ServerPlayConnectionEvents.JOIN fires far too early - at the brand packet, before the
+        // player is in the world or has been sent the player list - and Vanish.onLogin must run
+        // AFTER vanilla sends that list, or the newcomer's Tab re-lists everyone vanish just
+        // withdrew. So join comes from PlayerListJoinMixin at the end of placeNewPlayer, the same
+        // point as JOIN on the newer lines. DISCONNECT fires while the player is still in the
+        // world, as LEAVE does.
+        FabricHooks.playerJoined = player -> onLogin((ServerPlayer) player);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onLogout(handler.player));
         ServerPlayerEvents.COPY_FROM.register(StandardsEvents::onClone);
         ServerPlayerEvents.AFTER_RESPAWN.register(StandardsEvents::onRespawn);
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(
@@ -255,22 +263,18 @@ public final class StandardsEvents {
                 + " " + Lang.get("term.list.and") + " " + parts.get(last);
     }
 
-        static void onLogout(ServerPlayer leavingPlayer) {
+    static void onLogout(ServerPlayer leavingPlayer) {
         Teleports.forget(leavingPlayer.getUUID());
         com.sablednah.standards.api.combat.Combat.forget(leavingPlayer.getUUID());
-        if (leavingPlayer instanceof ServerPlayer leaving) {
-            // Where they stood, for /tpoffline. Written once, on the way out.
-            StandardsData.get(leaving.level().getServer()).rememberLogout(leaving);
-        }
+        // Where they stood, for /tpoffline. Written once, on the way out.
+        StandardsData.get(leavingPlayer.level().getServer()).rememberLogout(leavingPlayer);
         // Their open requests go with them. Leaving them would let someone accept a request from
         // a player who logged off ten minutes ago and teleport to wherever they happened to be.
         TeleportRequests.closeAllInvolving(leavingPlayer.getUUID());
         com.sablednah.standards.neoforge.commands.MessageCommands.forget(
                 leavingPlayer.getUUID());
         Afk.forget(leavingPlayer.getUUID());
-        if (leavingPlayer instanceof ServerPlayer player) {
-            Vanish.onLogout(player);
-        }
+        Vanish.onLogout(leavingPlayer);
     }
 
     /**
@@ -346,9 +350,13 @@ public final class StandardsEvents {
     private static final java.util.Set<java.util.UUID> GRANTED_FLIGHT =
             java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    /** Our slice of movement speed, so /speed composes with potions and other mods' modifiers. */
-    private static final ResourceLocation WALK_SPEED_MODIFIER =
-            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "walk_speed");
+    /**
+     * Our slice of movement speed, so /speed composes with potions and other mods' modifiers.
+     * Forge 1.20.1 keys a modifier by UUID rather than id: a fixed one, derived from the id the
+     * other lines use, so it is the same on every start and a stale one is always found again.
+     */
+    private static final java.util.UUID WALK_SPEED_MODIFIER =
+            java.util.UUID.nameUUIDFromBytes("standards:walk_speed".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
     /**
      * Put the player's saved switches back into effect.
@@ -401,8 +409,8 @@ public final class StandardsEvents {
             walking.removeModifier(WALK_SPEED_MODIFIER);
             if (state.walkSpeed() != 1.0F) {
                 walking.addTransientModifier(new AttributeModifier(
-                        WALK_SPEED_MODIFIER, state.walkSpeed() - 1.0D,
-                        AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                        WALK_SPEED_MODIFIER, "standards:walk_speed", state.walkSpeed() - 1.0D,
+                        AttributeModifier.Operation.MULTIPLY_TOTAL));
             }
         }
 

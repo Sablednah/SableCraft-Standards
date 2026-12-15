@@ -1048,7 +1048,7 @@ public final class SelfTest {
         // By registry id rather than a constant: the constants moved to EntityTypes on 26.2, and
         // this line is the same on every branch.
         var zombie = (net.minecraft.world.entity.LivingEntity) net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
-                .get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("zombie"))
+                .get(new net.minecraft.resources.ResourceLocation("zombie"))
                 .create(level);
         check("starving does not cancel a warmup", !Teleports.cancelsWarmup(sources.starve(), true, false));
         check("...nor falling", !Teleports.cancelsWarmup(sources.fall(), true, false));
@@ -1338,8 +1338,8 @@ public final class SelfTest {
             }
         }
         check("actions are ordered by priority, highest first", descending);
-        check("...so the highest is at the front", all.getFirst().priority()
-                >= all.getLast().priority());
+        check("...so the highest is at the front", all.get(0).priority()
+                >= all.get(all.size() - 1).priority());
 
         // Every registered action must name a command that actually parses. A button whose command
         // does not parse renders a red error for everybody who clicks it, and that is exactly the
@@ -1358,7 +1358,7 @@ public final class SelfTest {
         int before = all.size();
         com.sablednah.standards.api.actions.Actions.register(
                 new com.sablednah.standards.api.actions.Action("fly", 1,
-                        net.minecraft.resources.ResourceLocation.withDefaultNamespace("stone"),
+                        new net.minecraft.resources.ResourceLocation("stone"),
                         "msg.toggle.fly", "fly", p -> true));
         check("a duplicate action id is refused",
                 com.sablednah.standards.api.actions.Actions.all().size() == before);
@@ -1385,8 +1385,7 @@ public final class SelfTest {
      * have to be edited every time a button is added, which is how a test stops being read.</p>
      */
     private void checkCapabilityPayload() {
-        var buf = new net.minecraft.network.RegistryFriendlyByteBuf(
-                io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY);
+        var buf = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         CapabilitiesPayload sent = new CapabilitiesPayload(
                 java.util.Set.of("fly", "god", "home"),
                 java.util.Set.of("fly"),
@@ -1412,8 +1411,7 @@ public final class SelfTest {
 
         // Empty is the ordinary case for a player with nothing granted, and an encoder that only
         // works with content is a crash on the first restricted player who logs in.
-        var empty = new net.minecraft.network.RegistryFriendlyByteBuf(
-                io.netty.buffer.Unpooled.buffer(), net.minecraft.core.RegistryAccess.EMPTY);
+        var empty = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         CapabilitiesPayload none = new CapabilitiesPayload(
                 java.util.Set.of(), java.util.Set.of(), java.util.Map.of(), java.util.Map.of());
         CapabilitiesPayload.CODEC.encode(empty, none);
@@ -2547,24 +2545,22 @@ public final class SelfTest {
      * real save, the real read, and the second save must say the same thing.
      */
     private void checkSavedDataAdapter(MinecraftServer server) {
-        var registries = server.registryAccess();
-        roundTrip("standards", StandardsData.TYPE, StandardsData.get(server), registries);
-        roundTrip("standards_playtime", Playtime.TYPE, Playtime.get(server), registries);
-        roundTrip("standards_kits", Kits.TYPE, Kits.get(server), registries);
-        roundTrip("standards_mail", Mailbox.TYPE, Mailbox.get(server), registries);
-        roundTrip("standards_mutes", Mutes.TYPE, Mutes.get(server), registries);
-        roundTrip("standards_groups", StandardsGroups.TYPE, StandardsGroups.get(server), registries);
+        roundTrip("standards", StandardsData.TYPE, StandardsData.get(server));
+        roundTrip("standards_playtime", Playtime.TYPE, Playtime.get(server));
+        roundTrip("standards_kits", Kits.TYPE, Kits.get(server));
+        roundTrip("standards_mail", Mailbox.TYPE, Mailbox.get(server));
+        roundTrip("standards_mutes", Mutes.TYPE, Mutes.get(server));
+        roundTrip("standards_groups", StandardsGroups.TYPE, StandardsGroups.get(server));
         roundTrip("standards_permissions", com.sablednah.standards.neoforge.permissions.PermissionStore.TYPE,
-                com.sablednah.standards.neoforge.permissions.PermissionStore.get(server), registries);
+                com.sablednah.standards.neoforge.permissions.PermissionStore.get(server));
     }
 
     private <T extends net.minecraft.world.level.saveddata.SavedData> void roundTrip(String label,
-            com.sablednah.standards.neoforge.compat.SavedDataType<T> type, T live,
-            net.minecraft.core.HolderLookup.Provider registries) {
+            com.sablednah.standards.neoforge.compat.SavedDataType<T> type, T live) {
         try {
-            var first = type.save(live, new net.minecraft.nbt.CompoundTag(), registries);
-            T reread = type.read(first.copy(), registries);
-            var second = type.save(reread, new net.minecraft.nbt.CompoundTag(), registries);
+            var first = type.save(live, new net.minecraft.nbt.CompoundTag());
+            T reread = type.read(first.copy());
+            var second = type.save(reread, new net.minecraft.nbt.CompoundTag());
             check(label + " saves, reads back and saves the same (" + first.size() + " keys)",
                     first.equals(second) && reread != live);
         } catch (RuntimeException e) {

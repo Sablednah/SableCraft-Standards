@@ -21,6 +21,13 @@ public final class FabricHooks {
     /** {@code CommandEvent}: (source, typed line) at the start of every dispatched command. */
     public static volatile BiConsumer<Object, String> commandStarting = (source, line) -> {};
 
+    /**
+     * 1.20.1 ONLY. {@code PlayerEvent.PlayerLoggedInEvent}: (player) at the end of
+     * {@code PlayerList.placeNewPlayer}. The newer lines have Fabric's {@code ServerPlayerEvents.JOIN}
+     * at the same point; Fabric API 0.92 does not, and its connection JOIN fires too early.
+     */
+    public static volatile Consumer<Object> playerJoined = player -> {};
+
     /** {@code PlayerChangeGameModeEvent}, but AFTER the change: (player) whose mode just changed. */
     public static volatile Consumer<Object> gameModeChanged = player -> {};
 

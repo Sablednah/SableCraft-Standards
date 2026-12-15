@@ -6,12 +6,14 @@ import com.sablednah.standards.neoforge.StandardsCommands;
 import com.sablednah.standards.neoforge.StandardsEconomy;
 import com.sablednah.standards.neoforge.StandardsEvents;
 
-// Forge Config API Port 21.1.x: the v4 API (21.11.x renamed it to v5 ConfigRegistry/ModConfigEvents).
-import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
-import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeModConfigEvents;
+// Forge Config API Port 8.x (1.20.1): Forge's config API, not NeoForge's - ForgeConfigSpec and
+// net.minecraftforge's ModConfig, registered through the v2 ForgeConfigRegistry. The same API the
+// 1.20.1 Forge line uses natively, so StandardsConfig is that line's file.
+import fuzs.forgeconfigapiport.api.config.v2.ForgeConfigRegistry;
+import fuzs.forgeconfigapiport.api.config.v2.ModConfigEvents;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.neoforged.fml.config.ModConfig;
+import net.minecraftforge.fml.config.ModConfig;
 import org.slf4j.Logger;
 
 /**
@@ -27,7 +29,7 @@ import org.slf4j.Logger;
  */
 public class Standards implements ModInitializer {
 
-    /** Must match mod_id in gradle.properties and modId in neoforge.mods.toml. */
+    /** Must match mod_id in gradle.properties and modId in mods.toml. */
     public static final String MODID = "standards";
     public static final Logger LOGGER = LogUtils.getLogger();
 
@@ -48,7 +50,7 @@ public class Standards implements ModInitializer {
         // is a config value, so it cannot be read before config is loaded. Listening BEFORE
         // registering covers both ways Forge Config API Port might load a common config (during
         // register, or later), so the order here does not depend on knowing which.
-        NeoForgeModConfigEvents.loading(MODID).register(config -> {
+        ModConfigEvents.loading(MODID).register(config -> {
             if (setUp || config.getSpec() != StandardsConfig.SPEC) {
                 return;
             }
@@ -63,7 +65,7 @@ public class Standards implements ModInitializer {
             com.sablednah.standards.neoforge.StandardsEvents.installChatGates();
             installCombat();
         });
-        NeoForgeConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.COMMON, StandardsConfig.SPEC);
+        ForgeConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.COMMON, StandardsConfig.SPEC);
 
         StandardsAttachments.register();
         com.sablednah.standards.network.StandardsNetwork.register();

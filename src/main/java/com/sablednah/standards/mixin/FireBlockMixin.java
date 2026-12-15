@@ -1,6 +1,5 @@
 package com.sablednah.standards.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.sablednah.standards.core.FireGate;
 
 import net.minecraft.core.BlockPos;
@@ -13,6 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import net.minecraft.world.level.GameRules;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -88,23 +89,23 @@ public abstract class FireBlockMixin {
     }
 
     /**
-     * <b>1.21.1 only: the gate {@code ServerLevelFireMixin} holds on every other line.</b>
+     * <b>Forge 1.20.1: the gate {@code ServerLevelFireMixin} holds on the 1.21.2+ lines.</b>
      *
      * <p>{@code ServerLevel.canSpreadFireAround} arrived in 1.21.2. Before it, {@code FireBlock.tick}
      * asks the {@code doFireTick} gamerule directly, in the same place and around the same body: the
-     * spread loop and all six {@code checkBurnOut} calls. So answering that read with {@code false}
-     * inside a claim is the same gate at the same position, and fire in a claim still never burns
-     * out (the fireplace the owner wanted stays lit).</p>
+     * spread loop and all six burn-out calls. Answering that read with {@code false} inside a claim
+     * is the same gate at the same position, and fire in a claim still never burns out.</p>
      *
-     * <p>Not a {@code @Redirect}: another mod redirecting the same read would make one of the two
-     * fail to apply. {@code @ModifyExpressionValue} chains. It is the method's only
-     * {@code getBoolean}, so the target is unambiguous, and {@code defaultRequire: 1} makes it
-     * fail loudly if a later 1.21.1 build moves it.</p>
+     * <p>⚠ A {@code @Redirect}, because Forge 47 does not ship MixinExtras (the 1.21.1 line uses its
+     * chaining {@code @ModifyExpressionValue}). Two mods redirecting this same read cannot both
+     * apply; with {@code defaultRequire: 1} that is a loud start-up failure naming this mixin,
+     * never fire quietly burning claims again. If it is ever reported, bundle MixinExtras rather than
+     * dropping the require.</p>
      */
-    @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE",
+    @Redirect(method = "tick", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/GameRules;getBoolean(Lnet/minecraft/world/level/GameRules$Key;)Z"))
-    private boolean standards$noFireTickInClaims(boolean doFireTick, BlockState state, ServerLevel level,
-            BlockPos pos, RandomSource random) {
-        return doFireTick && !FireGate.blocked(level, pos.getX(), pos.getY(), pos.getZ());
+    private boolean standards$noFireTickInClaims(GameRules rules, GameRules.Key<GameRules.BooleanValue> key,
+            BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        return rules.getBoolean(key) && !FireGate.blocked(level, pos.getX(), pos.getY(), pos.getZ());
     }
 }

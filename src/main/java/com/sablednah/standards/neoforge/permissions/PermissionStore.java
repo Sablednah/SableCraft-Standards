@@ -93,11 +93,10 @@ public final class PermissionStore extends SavedData {
     public static final SavedDataType<PermissionStore> TYPE =
             new SavedDataType<>("standards_permissions", PermissionStore::new, CODEC, null);
 
-    /** 1.21.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    /** 1.20.1 still asks each store to write itself; the codec does it, as on the other lines. */
     @Override
-    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,
-                                               net.minecraft.core.HolderLookup.Provider registries) {
-        return TYPE.save(this, tag, registries);
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
+        return TYPE.save(this, tag);
     }
 
     /** Lowercased name to the group, which remembers how it was capitalised. */

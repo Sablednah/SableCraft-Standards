@@ -35,7 +35,7 @@ import net.fabricmc.fabric.api.util.TriState;
  *
  * <p>Worth stating first because the obvious framing is wrong. NeoForge's {@link PermissionAPI}
  * <em>is</em> the facade: handlers register themselves at {@code PermissionGatherEvent.Handler} and
- * the <b>server owner picks the active one</b> in {@code neoforge-server.toml} — an explicit
+ * the <b>server owner picks the active one</b> in {@code forge-server.toml} — an explicit
  * setting, not a priority contest. LuckPerms is one registrant among however many are installed,
  * and so is this. Standards already asks that facade for every check, which is exactly why it
  * behaves identically with LuckPerms and without it.</p>
@@ -81,7 +81,7 @@ import net.fabricmc.fabric.api.util.TriState;
 public final class StandardsPermissionHandler {
 
     public static final ResourceLocation IDENTIFIER =
-            ResourceLocation.fromNamespaceAndPath(Standards.MODID, "permissions");
+            new ResourceLocation(Standards.MODID, "permissions");
 
     /** The scope name a player's own nodes are reported under. */
     public static final String SELF_SCOPE = "you";

@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
 import com.sablednah.standards.Standards;
@@ -46,11 +44,14 @@ import com.sablednah.standards.Standards;
  *                 commands, which is the same rule the action list itself follows
  */
 public record CapabilitiesPayload(Set<String> actions, Set<String> active,
-        Map<String, String> hints, Map<String, List<Child>> children)
-        implements CustomPacketPayload {
+        Map<String, String> hints, Map<String, List<Child>> children) {
 
-    public static final Type<CapabilitiesPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Standards.MODID, "capabilities"));
+    /**
+     * Forge 1.20.1: the channel's name. There is no {@code CustomPacketPayload} on this line (it is
+     * 1.20.2+), so a payload is a plain record sent on a {@code SimpleChannel}; the name is kept as
+     * {@code TYPE} so the callers read the same as on every other line.
+     */
+    public static final ResourceLocation TYPE = new ResourceLocation(Standards.MODID, "capabilities");
 
     /**
      * Hand-rolled rather than composed, so the wire format is visible in one place.
@@ -59,12 +60,24 @@ public record CapabilitiesPayload(Set<String> actions, Set<String> active,
      * bound is a payload that becomes one the first time somebody registers a thousand actions in a
      * loop. Cheap insurance against a bug that would show up as a client hang.</p>
      */
-    public static final StreamCodec<RegistryFriendlyByteBuf, CapabilitiesPayload> CODEC =
-            StreamCodec.of(CapabilitiesPayload::encode, CapabilitiesPayload::decode);
+    public static final Wire CODEC = new Wire();
+
+    /** The other lines' {@code StreamCodec}, in the shape their callers use. */
+    public static final class Wire {
+        private Wire() {}
+
+        public void encode(FriendlyByteBuf buf, CapabilitiesPayload payload) {
+            CapabilitiesPayload.encode(payload, buf);
+        }
+
+        public CapabilitiesPayload decode(FriendlyByteBuf buf) {
+            return CapabilitiesPayload.decode(buf);
+        }
+    }
 
     private static final int MAX_ENTRIES = 256;
 
-    private static void encode(RegistryFriendlyByteBuf buf, CapabilitiesPayload payload) {
+    static void encode(CapabilitiesPayload payload, FriendlyByteBuf buf) {
         buf.writeVarInt(Math.min(payload.actions().size(), MAX_ENTRIES));
         int written = 0;
         for (String action : payload.actions()) {
@@ -106,7 +119,7 @@ public record CapabilitiesPayload(Set<String> actions, Set<String> active,
         }
     }
 
-    private static CapabilitiesPayload decode(RegistryFriendlyByteBuf buf) {
+    static CapabilitiesPayload decode(FriendlyByteBuf buf) {
         int count = Math.min(buf.readVarInt(), MAX_ENTRIES);
         Set<String> actions = new LinkedHashSet<>();
         for (int i = 0; i < count; i++) {
@@ -139,9 +152,4 @@ public record CapabilitiesPayload(Set<String> actions, Set<String> active,
 
     /** A right-click entry: a label and the command it runs. */
     public record Child(String label, String command) {}
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }

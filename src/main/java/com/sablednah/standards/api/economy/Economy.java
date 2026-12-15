@@ -45,12 +45,12 @@ public final class Economy {
         PROVIDERS.add(provider);
         PROVIDERS.sort(Comparator.comparingInt(EconomyProvider::priority).reversed());
         LOG.info("Standards: economy provider '{}' registered (priority {}); '{}' now holds the money",
-                provider.name(), provider.priority(), PROVIDERS.getFirst().name());
+                provider.name(), provider.priority(), PROVIDERS.get(0).name());
     }
 
     /** The provider currently holding the money, if there is one. */
     public static synchronized Optional<EconomyProvider> provider() {
-        return PROVIDERS.isEmpty() ? Optional.empty() : Optional.of(PROVIDERS.getFirst());
+        return PROVIDERS.isEmpty() ? Optional.empty() : Optional.of(PROVIDERS.get(0));
     }
 
     /** Every registered provider, for diagnostics — {@code /standards economy} prints this. */

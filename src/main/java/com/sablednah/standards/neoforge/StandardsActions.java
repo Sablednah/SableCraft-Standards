@@ -34,19 +34,19 @@ public final class StandardsActions {
         // sit nearest the inventory at 100 and other mods stack outward from there.
         if (StandardsConfig.ENABLE_FLY.get()) {
             Actions.register(new Action("fly", 100,
-                    ResourceLocation.withDefaultNamespace("feather"), "msg.toggle.fly", "fly",
+                    new ResourceLocation("feather"), "msg.toggle.fly", "fly",
                     p -> StandardsPermissions.has(p, StandardsPermissions.FLY),
                     PlayerSwitches::fly));
         }
         if (StandardsConfig.ENABLE_GOD.get()) {
             Actions.register(new Action("god", 99,
-                    ResourceLocation.withDefaultNamespace("totem_of_undying"), "msg.toggle.god", "god",
+                    new ResourceLocation("totem_of_undying"), "msg.toggle.god", "god",
                     p -> StandardsPermissions.has(p, StandardsPermissions.GOD),
                     PlayerSwitches::god));
         }
         if (StandardsConfig.ENABLE_VANISH.get()) {
             Actions.register(new Action("vanish", 98,
-                    ResourceLocation.withDefaultNamespace("glass"), "msg.toggle.vanish", "vanish",
+                    new ResourceLocation("glass"), "msg.toggle.vanish", "vanish",
                     p -> StandardsPermissions.has(p, StandardsPermissions.VANISH),
                     Vanish::isVanished));
         }
@@ -56,7 +56,7 @@ public final class StandardsActions {
             // Left-click goes home; right-click offers one button per home. The hint is the
             // count, so the button answers "how many have I got" without being clicked at all.
             Actions.register(new Action("home", 90,
-                    ResourceLocation.withDefaultNamespace("red_bed"), "msg.actions.home", "home",
+                    new ResourceLocation("red_bed"), "msg.actions.home", "home",
                     p -> StandardsPermissions.has(p, StandardsPermissions.HOME),
                     null,
                     p -> {
@@ -74,7 +74,7 @@ public final class StandardsActions {
             // the whole button is the list underneath. Exactly the grouping case a placeholder
             // button was wanted for, arriving from a real need rather than as a demonstration.
             Actions.register(Action.category("warp", 87,
-                    ResourceLocation.withDefaultNamespace("lodestone"), "msg.actions.warp",
+                    new ResourceLocation("lodestone"), "msg.actions.warp",
                     p -> StandardsPermissions.has(p, StandardsPermissions.WARP)
                             && !StandardsData.get(p.level().getServer()).warpNames().isEmpty(),
                     p -> StandardsData.get(p.level().getServer()).warpNames().stream()
@@ -83,12 +83,12 @@ public final class StandardsActions {
         }
         if (StandardsConfig.ENABLE_SPAWN.get()) {
             Actions.register(new Action("spawn", 89,
-                    ResourceLocation.withDefaultNamespace("compass"), "msg.actions.spawn", "spawn",
+                    new ResourceLocation("compass"), "msg.actions.spawn", "spawn",
                     p -> StandardsPermissions.has(p, StandardsPermissions.SPAWN)));
         }
         if (StandardsConfig.ENABLE_BACK.get()) {
             Actions.register(new Action("back", 88,
-                    ResourceLocation.withDefaultNamespace("ender_pearl"), "msg.actions.back", "back",
+                    new ResourceLocation("ender_pearl"), "msg.actions.back", "back",
                     p -> StandardsPermissions.has(p, StandardsPermissions.BACK)));
         }
     }

@@ -30,8 +30,14 @@ public class StandardsClient implements ClientModInitializer {
     public void onInitializeClient() {
         StandardsKeys.register();
         // The receiving half of StandardsNetwork; the type itself is registered from common code.
+        // 1.20.1: an id and a byte buffer, handled on the NETTY thread - decode here, while the
+        // buffer is still live, and hand the result to the client thread, which is where the
+        // newer API runs its handlers for us.
         ClientPlayNetworking.registerGlobalReceiver(CapabilitiesPayload.TYPE,
-                (payload, context) -> ClientCapabilities.accept(payload));
+                (client, handler, buf, responseSender) -> {
+                    CapabilitiesPayload payload = CapabilitiesPayload.CODEC.decode(buf);
+                    client.execute(() -> ClientCapabilities.accept(payload));
+                });
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ClientLifecycle.onLogin());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientLifecycle.onLogout());

@@ -1,4 +1,4 @@
-// SableCraft Standards on FABRIC (1.21.11). Fabric Loom with Mojang's official mappings, so the
+// SableCraft Standards on FABRIC (1.20.1). Fabric Loom with Mojang's official mappings, so the
 // source names are the NeoForge lines' own; what differs is the loader layer (events, config,
 // permissions, attachments, networking), not Minecraft.
 plugins {
@@ -13,10 +13,13 @@ plugins {
 version = "${mod_version}+mc${minecraft_version}-fabric"
 group = mod_group_id
 base { archivesName = mod_id }
+// 1.20.1 runs on Java 17, but Loom needs Gradle on Java 21: compile on 21 for release 17, as
+// CityWorld's 1.20.1 Fabric line and Fabric's own template do.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+tasks.withType(JavaCompile).configureEach { options.release = 17 }
 
 repositories {
-    // Forge Config API Port: NeoForge's ModConfigSpec on Fabric, from its author's own maven.
+    // Forge Config API Port (Forge's ForgeConfigSpec on 1.20.1), from its author's own maven.
     maven { name = 'Fuzs'; url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' }
 }
 
@@ -25,6 +28,8 @@ loom {
     runs {
         server {
             runDir = 'run'
+            if (file('/proc/sys/fs/binfmt_misc/WSLInterop').exists())
+                environmentVariable 'PATH', file('scripts/wsl-stubs').absolutePath + File.pathSeparator + System.getenv('PATH')
             programArgs '--nogui', '--port', project.dev_server_port
             // ./gradlew runServer -Pselftest, as on the NeoForge lines: -D on the gradlew command line
             // sets Gradle's JVM, not the server's.
@@ -67,6 +72,10 @@ dependencies {
     prodRuntimeMods "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
     prodRuntimeMods "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${forge_config_api_port_version}"
 }
+// ⚠ WSL: the 1.20.1 server's start-up hardware probe (CrashReport.preload -> oshi -> `lshw`) crawls
+// Hyper-V's PCI bus for ten-plus minutes unless scripts/wsl-stubs/lshw is first on PATH. This task
+// has no environment setting (Loom's production runs take mods, args and a launcher only), so
+// scripts/selftest.sh puts the stub on PATH before starting Gradle and the server inherits it.
 tasks.register('runSelfTest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
     runDir = file('run')
     mods.from(configurations.prodRuntimeMods)

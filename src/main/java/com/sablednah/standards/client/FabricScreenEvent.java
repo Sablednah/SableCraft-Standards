@@ -110,6 +110,11 @@ public final class FabricScreenEvent {
         return scrollY;
     }
 
+    /** Forge 1.20.1's name for the same thing, which the 1.20.1 PanelHost calls. */
+    public double getScrollDelta() {
+        return scrollY;
+    }
+
     public boolean isCanceled() {
         return canceled;
     }

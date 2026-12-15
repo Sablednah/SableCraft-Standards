@@ -383,7 +383,7 @@ public final class StandardsPermissions {
      * Offer Standards' own handler to NeoForge, for servers with no permissions mod.
      *
      * <p><b>Offering is not choosing.</b> {@code PermissionAPI} is the facade and the server owner
-     * picks the active handler by name in {@code neoforge-server.toml}; this only puts ours on the
+     * picks the active handler by name in {@code forge-server.toml}; this only puts ours on the
      * list. A server running LuckPerms registers this and never calls it, which is exactly the
      * intended outcome — see {@link com.sablednah.standards.neoforge.permissions.StandardsPermissionHandler}.</p>
      *

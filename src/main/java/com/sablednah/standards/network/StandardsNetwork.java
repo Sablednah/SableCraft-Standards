@@ -1,6 +1,8 @@
 package com.sablednah.standards.network;
 
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The optional client channel.
@@ -27,14 +29,23 @@ public final class StandardsNetwork {
     public static final String VERSION = "1";
 
     /**
-     * FABRIC LINE: the payload TYPE, registered on both sides from the common entrypoint. The
-     * receiver is the client entrypoint's ({@code StandardsClient}), so no client class is named
-     * from code a dedicated server runs. There is no {@code optional()} here because Fabric has no
-     * negotiated-required channels: a vanilla client simply never declares this one, and
-     * {@code Net.sendIfAble} asks before every send exactly as on NeoForge.
+     * FABRIC 1.20.1: nothing to register. Fabric API 0.92 predates payload types - a channel is an
+     * id and a byte buffer, declared by the client's {@code registerGlobalReceiver}
+     * ({@code StandardsClient}), and {@code Net.sendIfAble} asks {@code canSend} before every send
+     * exactly as on the newer lines. Kept so the common entrypoint reads the same on every line.
      */
-    public static void register() {
-        PayloadTypeRegistry.playS2C().register(CapabilitiesPayload.TYPE, CapabilitiesPayload.CODEC);
+    public static void register() {}
+
+    /** The channel a payload travels on, or null for something that is not ours. */
+    public static ResourceLocation typeOf(Object payload) {
+        return payload instanceof CapabilitiesPayload ? CapabilitiesPayload.TYPE : null;
+    }
+
+    /** The payload on the wire, encoded by its own codec. */
+    public static FriendlyByteBuf encode(Object payload) {
+        FriendlyByteBuf buf = PacketByteBufs.create();
+        CapabilitiesPayload.CODEC.encode(buf, (CapabilitiesPayload) payload);
+        return buf;
     }
 
     private StandardsNetwork() {}

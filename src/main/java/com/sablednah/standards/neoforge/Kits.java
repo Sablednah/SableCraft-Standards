@@ -112,11 +112,10 @@ public final class Kits extends net.minecraft.world.level.saveddata.SavedData {
     public static final com.sablednah.standards.neoforge.compat.SavedDataType<Kits> TYPE =
             new com.sablednah.standards.neoforge.compat.SavedDataType<>("standards_kits", Kits::new, CODEC, null);
 
-    /** 1.21.1 still asks each store to write itself; the codec does it, as on the other lines. */
+    /** 1.20.1 still asks each store to write itself; the codec does it, as on the other lines. */
     @Override
-    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag,
-                                               net.minecraft.core.HolderLookup.Provider registries) {
-        return TYPE.save(this, tag, registries);
+    public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag) {
+        return TYPE.save(this, tag);
     }
 
     private final Map<String, Kit> kits = new LinkedHashMap<>();

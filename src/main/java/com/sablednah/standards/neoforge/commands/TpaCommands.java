@@ -370,7 +370,7 @@ public final class TpaCommands {
             // told, unhelpfully, that they have nothing to cancel.
             var waiting = TeleportRequests.allIncoming(me.getUUID());
             if (!waiting.isEmpty()) {
-                ServerPlayer asker = server.getPlayerList().getPlayer(waiting.getFirst().requester());
+                ServerPlayer asker = server.getPlayerList().getPlayer(waiting.get(0).requester());
                 Feedback.chatWithButtons(me,
                         Lang.fmt("msg.tpa.none_outgoing_but_incoming",
                                 "count", waiting.size(),

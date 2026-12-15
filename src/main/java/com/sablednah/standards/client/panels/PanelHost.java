@@ -428,7 +428,7 @@ public final class PanelHost {
             // Only cancelled if the pane says it used the scroll. A pane with nothing to scroll
             // must not silently swallow the wheel — that is a bug in a mod that looks unrelated.
             if (showing.panel().mouseScrolled(event.getMouseX(), event.getMouseY(),
-                    event.getScrollDeltaY())) {
+                    event.getScrollDelta())) {
                 event.setCanceled(true);
             }
         } catch (RuntimeException | LinkageError e) {
