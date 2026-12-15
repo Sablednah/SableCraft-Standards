@@ -103,9 +103,10 @@ updated to the current wording while anything you have touched is left exactly a
 Every gate is a permission node, never a hardcoded op check — so a donor rank can have ten homes and
 a builder can have `/craft` without anybody being handed `/stop`.
 
-Standards asks NeoForge's own `PermissionAPI`, so whatever you already run answers those questions
-and nothing here gets in its way. **LuckPerms works out of the box**, with no configuration on
-either side.
+Standards asks the loader's own permission system — NeoForge's or Forge's `PermissionAPI`, or
+Fabric's permissions API — so whatever you already run answers those questions and nothing here
+gets in its way. **LuckPerms works out of the box** on NeoForge, with no configuration on either
+side.
 
 ### Ranks without installing a permissions mod
 
@@ -118,6 +119,9 @@ So there is a handler for exactly that server. One line in `neoforge-server.toml
 ```toml
 permissionHandler = "standards:permissions"
 ```
+
+(`forge-server.toml` on 1.20.1 Forge. **On Fabric**, which has no such setting, it is
+`permissions.enabled = true` in `config/standards-common.toml` instead.)
 
 and `/rank` appears:
 
@@ -254,24 +258,34 @@ knowing the other exists.
 
 ## Requirements
 
-Standards is built for three Minecraft lines. **Take the jar that names your version** — every
-file carries it, so `standards-1.4.0+mc26.1.2.jar` is the 26.1 one.
+Standards is built for eight Minecraft lines across three loaders. **Take the jar that names your
+version** — every file carries it, so `standards-1.13.3+mc26.1.2.jar` is the 26.1 one and
+`standards-1.13.3+mc1.21.1-fabric.jar` the Fabric 1.21.1 one.
 
-| Minecraft | NeoForge | Java | Jar |
+| Minecraft | Loader | Java | Jar |
 |---|---|---|---|
-| 1.21.11 | 21.11+ | **21** | `…+mc1.21.11.jar` |
-| 26.1.x | 26.1+ | **25** | `…+mc26.1.2.jar` |
-| 26.2.x | 26.2+ | **25** | `…+mc26.2.jar` |
+| 26.3 | NeoForge 26.3.0.58-beta+ | **25** | `…+mc26.3.jar` |
+| 26.2.x | NeoForge 26.2+ | **25** | `…+mc26.2.jar` |
+| 26.1.x | NeoForge 26.1+ | **25** | `…+mc26.1.2.jar` |
+| 1.21.11 | NeoForge 21.11+ | **21** | `…+mc1.21.11.jar` |
+| 1.21.11 | Fabric Loader 0.16+ | **21** | `…+mc1.21.11-fabric.jar` |
+| 1.21.1 | NeoForge 21.1+ | **21** | `…+mc1.21.1.jar` |
+| 1.21.1 | Fabric Loader 0.16+ | **21** | `…+mc1.21.1-fabric.jar` |
+| 1.20.1 | Forge 47.1+ | **17** | `…+mc1.20.1.jar` |
 
 ⚠ **26.x needs Java 25, not 21.** That is Minecraft's requirement rather than ours, and it is the
 one thing here that will stop a server booting — with an error that does not obviously say so. If
 you are moving up from 1.21.11, change the Java your server launches with at the same time.
 
-Built and self-tested against NeoForge 21.11.42, 26.1.2.95 and 26.2.0.72. The floors above are what
-the jars actually declare, so a later build of the same line is fine.
+Built and self-tested against NeoForge 21.11.42, 21.1.251, 26.1.2.95, 26.2.0.72 and
+26.3.0.58-beta, Forge 47.4.23, and Fabric Loader 0.20.1. The floors above are what the jars actually
+declare, so a later build of the same line is fine.
 
-**Install on the server. That is all.** No dependencies. Nothing for your players to install, and
-nothing that stops them joining from a stock client.
+**Install on the server. That is all.** On NeoForge and Forge there are no dependencies. **On Fabric,
+install [Fabric API](https://www.curseforge.com/minecraft/mc-mods/fabric-api) and
+[Forge Config API Port](https://www.curseforge.com/minecraft/mc-mods/forge-config-api-port-fabric)
+beside it.** Nothing for your players to install on any loader, and nothing that stops them joining
+from a stock client.
 
 ## Credits and licence
 
