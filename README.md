@@ -9,21 +9,25 @@ god mode, homes, warps, teleports, and a built-in economy — for **NeoForge**, 
 | Minecraft | Loader | Java | Branch |
 |---|---|---|---|
 | 26.3 | NeoForge 26.3 (beta) | 25 | `mc26.3` |
+| 26.3 | Fabric, with Fabric API and Forge Config API Port | 25 | `mc26.3-fabric` |
 | 26.2.x | NeoForge 26.2+ | 25 | `mc26.2` |
+| 26.2.x | Fabric, with Fabric API and Forge Config API Port | 25 | `mc26.2-fabric` |
 | 26.1.x | NeoForge 26.1+ | 25 | `mc26.1` |
+| 26.1.x | Fabric, with Fabric API and Forge Config API Port | 25 | `mc26.1-fabric` |
 | 1.21.11 | NeoForge 21.11+ | 21 | `main` |
 | 1.21.11 | Fabric, with Fabric API and Forge Config API Port | 21 | `mc1.21.11-fabric` |
 | 1.21.1 | NeoForge 21.1+ | 21 | `mc1.21.1` |
 | 1.21.1 | Fabric, with Fabric API and Forge Config API Port | 21 | `mc1.21.1-fabric` |
 | 1.20.1 | Forge 47.1+ | 17 | `mc1.20.1` |
+| 1.20.1 | Fabric, with Fabric API and Forge Config API Port | 17 | `mc1.20.1-fabric` |
 
 MIT licence. The Java column is Minecraft's requirement, not ours.
 
 Releases carry every line's jar, each naming its Minecraft version and, on Fabric, its loader:
-`standards-1.13.3+mc26.1.2.jar`, `standards-1.13.3+mc1.21.1-fabric.jar`. Branch per line — see
+`standards-1.13.4+mc26.1.2.jar`, `standards-1.13.4+mc1.21.1-fabric.jar`. Branch per line — see
 [`CROSS-VERSION.md`](CROSS-VERSION.md) for why, and for what actually moved between them.
 
-> **Status: shipping.** 1.13.3, released on all eight lines, under a self-test of **over 600 checks**
+> **Status: shipping.** 1.13.4, released on all twelve lines, under a self-test of **over 600 checks**
 > that runs on every server start, plus a hand walkthrough with two clients. The command set is broad and the five APIs are built and driven
 > by two sibling mods; a handful of commands are still open in [`COMMANDS.md`](COMMANDS.md), which
 > is the live decision list rather than a roadmap for something unbuilt.
@@ -95,8 +99,9 @@ feature.
   why they did not. Prompts carry clickable `[Accept]` / `[Deny]` buttons, which work on vanilla
   clients.
 - **`/vanish` genuinely hides you** — unpaired from other players' entity trackers, off the tab
-  list, and ignored by mob AI in both directions: nothing new targets you, and anything already
-  hunting you forgets you as you vanish.
+  list and the locator bar, and ignored by mob AI in both directions: nothing new targets you, and
+  anything already hunting you forgets you as you vanish. Your join, leave and AFK messages go only
+  to those who can see you.
 - **Portable stations are denied to everyone, including operators, by default.** That is the design:
   a workbench you can open anywhere is an ability to be granted, not a utility to assume. A builder
   rank gets `standards.craft`; a blacksmith class gets `standards.anvil` from a LegendQuest skill.

@@ -48,11 +48,11 @@ whole mod follows from taking those two complaints seriously.**
 - **`/back` is a stack, not a bookmark.** Every teleport pushes an entry; `/back <n>` reaches
   further, and **`/back list`** shows what is actually on it — with the distance and *the command
   that made each stop*. Other mods' teleports are labelled too, without those mods doing anything.
-- **`/vanish` genuinely hides you** — unpaired from other players' entity trackers, off the tab list,
-  and **ignored by mob AI in both directions**: nothing new can target you, and anything already
-  hunting you forgets you as you disappear. Not a packet trick. Item pickup is suppressed by
-  default, because an arrow vanishing with nobody standing there gives you away as surely as being
-  seen.
+- **`/vanish` genuinely hides you** — unpaired from other players' entity trackers, off the tab list
+  and the locator bar, and **ignored by mob AI in both directions**: nothing new can target you, and
+  anything already hunting you forgets you as you disappear. Not a packet trick. Join, leave and AFK
+  messages reach only the people who can see you, and item pickup is suppressed by default, because
+  an arrow vanishing with nobody standing there gives you away as surely as being seen.
 - **`/pay` takes a reason** — `/pay Steve 500 half of what we dug` — carried into the mailbox if
   they are offline, so a payment made on Tuesday still explains itself on Friday.
 - **Portable workbenches are denied to everyone by default, operators included.** That is the
@@ -258,20 +258,24 @@ knowing the other exists.
 
 ## Requirements
 
-Standards is built for eight Minecraft lines across three loaders. **Take the jar that names your
-version** — every file carries it, so `standards-1.13.3+mc26.1.2.jar` is the 26.1 one and
-`standards-1.13.3+mc1.21.1-fabric.jar` the Fabric 1.21.1 one.
+Standards is built for six Minecraft versions, each on Fabric and on NeoForge (Forge for 1.20.1). **Take the jar that names your
+version** — every file carries it, so `standards-1.13.4+mc26.1.2.jar` is the 26.1 one and
+`standards-1.13.4+mc1.21.1-fabric.jar` the Fabric 1.21.1 one.
 
 | Minecraft | Loader | Java | Jar |
 |---|---|---|---|
 | 26.3 | NeoForge 26.3.0.58-beta+ | **25** | `…+mc26.3.jar` |
+| 26.3 | Fabric Loader 0.16+ | **25** | `…+mc26.3-fabric.jar` |
 | 26.2.x | NeoForge 26.2+ | **25** | `…+mc26.2.jar` |
+| 26.2.x | Fabric Loader 0.16+ | **25** | `…+mc26.2-fabric.jar` |
 | 26.1.x | NeoForge 26.1+ | **25** | `…+mc26.1.2.jar` |
+| 26.1.x | Fabric Loader 0.16+ | **25** | `…+mc26.1.2-fabric.jar` |
 | 1.21.11 | NeoForge 21.11+ | **21** | `…+mc1.21.11.jar` |
 | 1.21.11 | Fabric Loader 0.16+ | **21** | `…+mc1.21.11-fabric.jar` |
 | 1.21.1 | NeoForge 21.1+ | **21** | `…+mc1.21.1.jar` |
 | 1.21.1 | Fabric Loader 0.16+ | **21** | `…+mc1.21.1-fabric.jar` |
 | 1.20.1 | Forge 47.1+ | **17** | `…+mc1.20.1.jar` |
+| 1.20.1 | Fabric Loader 0.16+ | **17** | `…+mc1.20.1-fabric.jar` |
 
 ⚠ **26.x needs Java 25, not 21.** That is Minecraft's requirement rather than ours, and it is the
 one thing here that will stop a server booting — with an error that does not obviously say so. If
