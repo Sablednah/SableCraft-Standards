@@ -1495,7 +1495,7 @@ public final class SelfTest {
     private static boolean takesArrow(net.minecraft.server.level.ServerLevel level,
             net.minecraft.server.level.ServerPlayer player) {
         var arrow = new net.minecraft.world.entity.projectile.arrow.Arrow(
-                net.minecraft.world.entity.EntityType.ARROW, level);
+                net.minecraft.world.entity.EntityTypes.ARROW, level);
         arrow.pickup = net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup.ALLOWED;
         arrow.setNoPhysics(true); // vanilla's other "may be collected" state; inGround is protected
         arrow.playerTouch(player);
