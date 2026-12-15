@@ -66,6 +66,13 @@ if grep -q "^include('factions')" settings.gradle; then WANT_FACTIONS=1; else WA
 # SELFTEST_TASK picks the run: the dev server by default; on the Fabric line, runSelfTest is the
 # shipped (remapped) jar on a production server.
 TASK="${SELFTEST_TASK:-runServer -Pselftest}"
+# 1.20.1 under WSL: a no-op lshw first on PATH, or the server's start-up hardware probe takes ten
+# minutes before it says anything (see scripts/wsl-stubs/lshw). On PATH here rather than in
+# build.gradle, because Loom's production run task has no environment setting; Gradle and the
+# server it forks inherit this one.
+if [ -e /proc/sys/fs/binfmt_misc/WSLInterop ] && [ -d scripts/wsl-stubs ]; then
+    export PATH="$PWD/scripts/wsl-stubs:$PATH"
+fi
 setsid bash -c './gradlew $1 --console=plain > "$0" 2>&1 || true' "$LOG" "$TASK" &
 GRADLE_PID=$!
 stop_run() { kill -- -"$GRADLE_PID" 2>/dev/null || true; }
