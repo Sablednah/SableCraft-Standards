@@ -15,7 +15,12 @@ rootProject.name = 'SableCraft-Standards'
 // a long while, and two separate Gradle invocations to test one change is friction with nothing
 // to show for it.
 //
-// NOT on this line: Factions has no 1.21.1 branch. Standards ships here on its own until it does, and
-// from a worktree the relative path would not resolve anyway. Put it back when Factions is ported.
-// include('factions')
-// project(':factions').projectDir = file('../Factions-ReForged')
+// Both repos must be on the matching branch. A Standards worktree is named after its branch, so it
+// finds the Factions worktree of the same name; the main checkout uses the Factions beside it.
+// Without either, Standards builds alone.
+def factionsDir = [file("../../Factions-ReForged-worktrees/${rootDir.name}"),
+                   file('../Factions-ReForged')].find { it.directory }
+if (factionsDir != null) {
+    include('factions')
+    project(':factions').projectDir = factionsDir
+}
