@@ -617,4 +617,8 @@ code everywhere. What the new lines cost:
   signature for that reason. `runSelfTest` sees this; `runServer` cannot.
 - **A 26.x Loom build cannot put a subproject on `runtimeOnly`** ("project components has not been
   calculated yet"), so those dev servers load Factions' jar through `-Dfabric.addMods`.
-- **JourneyMap 5 on 1.20.1 has no territory layer**; version 6 does.
+- ⚠ **JourneyMap 5 and 6 both exist on 1.20.1, and on Fabric they read the same `journeymap`
+  entrypoint.** Version 5 fetches every mod's plugin in one call, so a version 6 plugin failing to
+  load there lost every other mod's too. `platform/JourneyMapAdapter` hands ours only to version 6.
+  With version 5 there is simply no territory layer. On Forge the two use different annotations and
+  nothing is needed. Any mod of ours with a map plugin on 1.20.1 Fabric needs the same.
