@@ -30,7 +30,8 @@ WITH_FACTIONS="${WITH_FACTIONS:-1}"
 # 1.20.x builds on 17, 1.21.x on 21, 26.x on 25. Honour a JAVA_HOME the caller has already set.
 if [ -z "${JAVA_HOME:-}" ]; then
     case "$(sed -n 's/^minecraft_version=\(.*\)$/\1/p' "$ROOT/gradle.properties")" in
-        1.20.*) want=jdk17 ;;
+        # Loom itself needs 21, and compiles for 17 from there.
+        1.20.*) if grep -q fabric-loom "$ROOT/build.gradle"; then want=jdk21; else want=jdk17; fi ;;
         1.*)    want=jdk21 ;;
         *)      want=jdk25 ;;
     esac
@@ -46,8 +47,11 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 export PATH="$JAVA_HOME/bin:$PATH"
 
-# Factions is built only on the lines it ships on; the others leave it out of settings.gradle.
-grep -q "^include('factions')" "$ROOT/settings.gradle" || WITH_FACTIONS=0
+# The same choice settings.gradle makes: a worktree uses the Factions worktree of its own name, the
+# main checkout the repo beside it. With neither there is no Factions to deploy.
+FACTIONS="$ROOT/../../Factions-ReForged-worktrees/$(basename "$ROOT")"
+[ -d "$FACTIONS" ] || FACTIONS="$ROOT/../Factions-ReForged"
+[ -d "$FACTIONS" ] && grep -q "include('factions')" "$ROOT/settings.gradle" || WITH_FACTIONS=0
 
 # --- which instances -------------------------------------------------------------------------
 
@@ -197,11 +201,13 @@ for inst in "${targets[@]}"; do
     echo ">> $label (mc $mc, $loader)"
     install_one "$sjar" "$mods" standards || fails=$((fails + 1))
 
-    # Factions is NeoForge-only; a Forge or Fabric instance never gets one.
-    if [ "$WITH_FACTIONS" = "1" ] && [ "$loader" = "neoforge" ]; then
-        fjar="$(jar_for "$ROOT/../Factions-ReForged/build/libs" "$mc" "$loader")"
+    if [ "$WITH_FACTIONS" = "1" ]; then
+        fjar="$(jar_for "$FACTIONS/build/libs" "$mc" "$loader")"
         if [ -z "$fjar" ]; then
-            echo "   .. no factions jar for mc $mc, skipped"
+            echo "   .. no factions jar for mc $mc on $loader, skipped"
+        elif [ "$(jar_loader "$fjar")" != "$loader" ]; then
+            echo "   !! $(basename "$fjar") is not a $loader jar — NOT copied" >&2
+            fails=$((fails + 1))
         else
             install_one "$fjar" "$mods" factions || fails=$((fails + 1))
         fi

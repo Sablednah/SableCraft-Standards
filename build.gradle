@@ -65,6 +65,12 @@ dependencies {
     // SnakeYAML powers messages.yml. Minecraft does not ship it, so it is nested in the mod jar.
     implementation 'org.yaml:snakeyaml:2.2'
     include 'org.yaml:snakeyaml:2.2'
+
+    // The dev server loads both mods, as on the NeoForge lines. Run time only: Standards must never
+    // compile against Factions. The guard lets a checkout without Factions build on its own.
+    if (findProject(':factions') != null) {
+        runtimeOnly project(path: ':factions', configuration: 'namedElements')
+    }
 }
 
 // The self-test against the SHIPPED jar: remapped to intermediary, with its nested libraries, on
@@ -85,6 +91,10 @@ dependencies {
 tasks.register('runSelfTest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
     runDir = file('run')
     mods.from(configurations.prodRuntimeMods)
+    if (findProject(':factions') != null) {
+        // Factions' shipped jar too, remapped like ours.
+        mods.from(provider { project(':factions').tasks.named('remapJar') })
+    }
     jvmArgs.add('-Dstandards.selftest=true')
     programArgs.addAll('--nogui', '--port', project.dev_server_port)
 }
