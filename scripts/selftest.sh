@@ -24,7 +24,8 @@ MC="$(sed -n 's/^minecraft_version=\(.*\)$/\1/p' gradle.properties)"
 # JAVA_HOME first, then look through the sibling mods' portable JDKs — no repo here carries one.
 if [ -z "${JAVA_HOME:-}" ]; then
     case "$MC" in
-        1.20.*) want=jdk17 ;;
+        # Loom itself needs 21, and compiles for 17 from there.
+        1.20.*) if grep -q fabric-loom build.gradle; then want=jdk21; else want=jdk17; fi ;;
         1.*)    want=jdk21 ;;
         *)      want=jdk25 ;;
     esac
@@ -52,9 +53,13 @@ LOG="$ROOT/build/selftest-latest.log"
 echo ">> Minecraft $MC, JDK at $JAVA_HOME"
 echo ">> Booting the dev server with -Pselftest (first run decompiles Minecraft; be patient)"
 
-# Factions is in the build only on the lines it ships on (see settings.gradle); elsewhere there is
+# Factions is in the build only when its checkout is there (see settings.gradle); otherwise there is
 # no second block to wait for, and waiting for one would time out on a green run.
-if grep -q "^include('factions')" settings.gradle; then WANT_FACTIONS=1; else WANT_FACTIONS=0; fi
+WANT_FACTIONS=0
+for d in "../../Factions-ReForged-worktrees/$(basename "$PWD")" ../Factions-ReForged; do
+    [ -d "$d" ] && grep -q "include('factions')" settings.gradle && WANT_FACTIONS=1
+done
+[ "$WANT_FACTIONS" = 1 ] || echo ">> No Factions checkout here: testing Standards alone."
 
 # --stop the server itself once it has answered. Gradle cannot pipe stdin to a dev server, so the
 # run is killed once both blocks have appeared rather than asked to shut down politely.
@@ -80,8 +85,7 @@ stop_run() { kill -- -"$GRADLE_PID" 2>/dev/null || true; }
 DEADLINE=$(( $(date +%s) + ${SELFTEST_TIMEOUT:-1800} ))
 while true; do
     if grep -qE "Standards self-test (PASSED|FAILED)" "$LOG" 2>/dev/null \
-       && { [ "$WANT_FACTIONS" = 0 ] || grep -qc "Factions self-test" "$LOG" >/dev/null 2>&1; }; then
-        sleep 2   # let the second block finish printing
+       && { [ "$WANT_FACTIONS" = 0 ] || grep -qE "Factions self-test (PASSED|FAILED)" "$LOG"; }; then
         break
     fi
     # A crash during start-up ends Gradle with BUILD SUCCESSFUL and no verdict at all, so "Gradle
@@ -117,5 +121,11 @@ if ! grep -q "Standards self-test PASSED" "$LOG"; then
     echo "!! Standards' self-test did not run at all." >&2
     exit 1
 fi
+# The VERDICT, not the block's heading. This waited for the heading plus two seconds, then found no
+# "FAILED" because the block was still running, and called it green: 2 of 268 had failed.
+if [ "$WANT_FACTIONS" = 1 ] && ! grep -q "Factions self-test PASSED" "$LOG"; then
+    echo "!! Factions' self-test did not run at all." >&2
+    exit 1
+fi
 echo
-echo ">> Both green on Minecraft $MC."
+if [ "$WANT_FACTIONS" = 1 ]; then echo ">> Both green on Minecraft $MC."; else echo ">> Green on Minecraft $MC."; fi

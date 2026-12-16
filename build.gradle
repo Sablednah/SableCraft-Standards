@@ -56,6 +56,19 @@ dependencies {
     include 'org.yaml:snakeyaml:2.2'
 }
 
+// The dev runs load both mods, as on the NeoForge lines. Handed to the loader as a jar rather than
+// declared as a dependency: this Loom resolves both projects while it is still configuring them, and
+// Factions depends on us, so a dependency back is a circle that fails with "project components has
+// not been calculated yet". The guard lets a checkout without Factions build on its own.
+if (findProject(':factions') != null) {
+    tasks.withType(net.fabricmc.loom.task.RunGameTask).configureEach {
+        dependsOn ':factions:jar'
+        doFirst {
+            jvmArgs "-Dfabric.addMods=${project(':factions').tasks.named('jar').get().archiveFile.get().asFile}"
+        }
+    }
+}
+
 // The self-test against the SHIPPED jar, with its nested libraries, on Fabric's real loader.
 // ./gradlew runSelfTest. There is no remap on 26.x, but nesting and fabric.mod.json are still only
 // exercised by the real jar, which the dev run (runServer -Pselftest) never loads. Library mods come from prodRuntimeMods, never from a shared folder.
@@ -69,6 +82,10 @@ dependencies {
 tasks.register('runSelfTest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
     runDir = file('run')
     mods.from(configurations.prodRuntimeMods)
+    if (findProject(':factions') != null) {
+        // Factions' shipped jar too.
+        mods.from(provider { project(':factions').tasks.named('jar') })
+    }
     jvmArgs.add('-Dstandards.selftest=true')
     programArgs.addAll('--nogui', '--port', project.dev_server_port)
 }
