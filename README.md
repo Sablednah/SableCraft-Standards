@@ -318,8 +318,8 @@ Needs the JDK in the table at the top: 17, 21 or 25. Check out the branch for th
 ./gradlew runSelfTest             # Fabric: the self-test against the shipped jar
 ```
 
-`main`, `mc26.1`, `mc26.2` and `mc26.3` also build Factions ReForged, and expect it checked out beside
-this repo as `../Factions-ReForged`, on the matching branch.
+Factions ReForged is built along with it when it is checked out beside this repo as
+`../Factions-ReForged`, on the matching branch. Without it, Standards builds alone.
 
 ---
 
