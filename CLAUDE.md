@@ -65,10 +65,13 @@ a fact belongs to one line, name the line.
 
 - **Write it once, cherry-pick it to the rest, self-test every one.** The Minecraft differences that
   bite are small and silent; a green line says nothing about the next.
-- **Factions is on `main`, `mc26.1`, `mc26.2` and `mc26.3` only.** Those four need
-  `../Factions-ReForged` beside them, on the matching branch. The worktrees have none, so to build
-  `main`, `mc26.1` or `mc26.3` there, add a temporary detached Factions worktree at
-  `SableCraft-Standards-worktrees/Factions-ReForged` and remove it afterwards.
+- **Factions is on all twelve too, under the same branch names** (ported 2026-12-16). Its worktrees
+  are at `../Factions-ReForged-worktrees/<branch>` and `settings.gradle` picks the one named after
+  the Standards worktree it is in; the main checkout uses `../Factions-ReForged`. With neither there,
+  Standards builds alone. Keep the two main checkouts on the same branch.
+- ⚠ **A green self-test on a new line has never drawn anything.** Factions' solid border passed 273
+  checks on 1.21.1 and 1.20.1 while being drawn twelve blocks underground. Run
+  `_tools/fac-look-all.sh` on Vivo and look at the pictures.
 - **The notes below were written on NeoForge and mostly hold everywhere.** On Fabric the loader layer
   is `platform/` (permissions, and `FabricHooks`, where the Fabric-only mixins hand off) instead of
   NeoForge's events. On 1.20.1 and 1.21.1 some of the API named here does not exist yet.
