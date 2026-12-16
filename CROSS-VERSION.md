@@ -590,3 +590,31 @@ shape exactly — the body was right, the list beside it reported its own stale 
   dependencies on the Fabric files.
 - **Compare PASSED, never totals** — still true and now more so: 649 to 653 checks across the twelve
   lines in 1.13.4, and every difference is a line-specific check.
+
+## Factions on all twelve, 2026-12-16
+
+Factions 1.13.2 has the same twelve branches as Standards. Commands, rules and drawing are the same
+code everywhere. What the new lines cost:
+
+- **The place event is the expensive one on Fabric.** NeoForge asks "may this item change this block"
+  inside `ItemStack.useOn`, for every item, after the change and with a rollback. Fabric API has
+  nothing like it. `platform/PlaceGuard` rebuilds it: `ItemStackUseOnMixin` opens a window around an
+  item's use and `LevelSetBlockMixin` asks at the first block it tries to change. Checking
+  `UseBlockCallback` instead is the obvious way and is wrong: it knows what was clicked, not what
+  will change, and a block placed from your own land into a neighbour's is clicked on your side.
+- **Buckets bypass that event on every loader.** They act from `use`, not `useOn`, so Factions 1.13.1
+  let a stranger pour lava into a claim. `FactionProtection.bucketTrespass` asks separately.
+- **Fabric runs entrypoints in mod order, not dependency order**, so Factions' ran before Standards'.
+  What must follow Standards is registered in a later event phase
+  (`FactionsEvents.AFTER_STANDARDS`).
+- ⚠ **`MOTION_BLOCKING_NO_LEAVES` is not sent to the client before 1.21.11.** (`Heightmap.Usage`
+  `LIVE_WORLD` there, `CLIENT` now.) Asked on the client it answers the bottom of the world, with no
+  error. Anything drawn on the ground on 1.21.1 or 1.20.1 starts from `MOTION_BLOCKING`.
+- **1.21.1 and 1.20.1 have no `Gizmos`**, so `client/compat/Gizmos` draws the same calls itself from
+  the loader's world-render event.
+- **Naming a vanilla method in a string works only in development.** The shipped Fabric and Forge
+  1.20.1 jars are remapped and the string is not. `FactionHarvest` finds `useItemOn` by its
+  signature for that reason. `runSelfTest` sees this; `runServer` cannot.
+- **A 26.x Loom build cannot put a subproject on `runtimeOnly`** ("project components has not been
+  calculated yet"), so those dev servers load Factions' jar through `-Dfabric.addMods`.
+- **JourneyMap 5 on 1.20.1 has no territory layer**; version 6 does.
